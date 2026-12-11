@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digital Twin KIPP IKN</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <style>
+    html, body, #cesiumContainer { width: 100%; height: 100%; margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
+    .panel { position: absolute; background: rgba(20,24,30,.88); color: #eee; padding: 12px 14px; border-radius: 8px; font-size: 13px; z-index: 10; }
+    .panel h3 { margin: 0 0 8px; font-size: 14px; }
+    #layers { top: 12px; left: 12px; width: 220px; }
+    #layers label { display: block; margin: 4px 0; cursor: pointer; }
+    #layers input[type=range] { width: 100%; }
+    #layers button { margin-top: 8px; width: 100%; padding: 6px; cursor: pointer; }
+    #info { top: 12px; right: 12px; width: 240px; display: none; }
+    #info table { width: 100%; border-collapse: collapse; }
+    #info td { padding: 2px 0; vertical-align: top; }
+    #info td:first-child { color: #9ab; width: 70px; }
+    #env { bottom: 12px; left: 12px; width: 220px; }
+    #env div { margin: 3px 0; }
+    #env small { color: #9ab; }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div id="layers" class="panel">
+    <h3>Layer Control</h3>
+    <label><input type="checkbox" id="chkOrtho" checked> Orthophoto / Imagery</label>
+    <label>Transparansi imagery
+      <input type="range" id="sldAlpha" min="0" max="1" step="0.05" value="1">
+    </label>
+    <label><input type="checkbox" id="chkTerrain" checked> Terrain 3D</label>
+    <label><input type="checkbox" id="chkBuildings" checked> Bangunan 3D</label>
+    <button id="btnFly">Fly to KIPP IKN</button>
+  </div>
+
+  <div id="info" class="panel">
+    <h3>Atribut Objek</h3>
+    <table id="infoTable"></table>
+  </div>
+
+  <div id="env" class="panel">
+    <h3>Kondisi Lingkungan</h3>
+    <div id="envBody">Memuat data...</div>
+    <small id="envTime"></small>
+  </div>
+
+<script>
+  // ============ KONFIGURASI ============
+  // 1) Ganti dengan token dari Cesium ion (ion.cesium.com -> Access Tokens)
+  Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Im9qaGtLdkdZeDFHR00wSVAiLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5Njk5NzgxM30.A7mEjUs0KOPG_8ln5BvEDWF8OmVVX3ToaW4CBT7OhoY';
+
+  // 2) Titik pusat KIPP IKN (cek ulang di QGIS)
+  const CENTER = { lon: 116.7000, lat: -0.9700 };
+
+  // 3) Sumber data bangunan: ganti ke file GeoJSON asli dari orang 2, mis. 'data/buildings.geojson'
+  //    Kalau null, dipakai data dummy di bawah.
+  const BUILDINGS_URL = null;
+
+  // 4) Nama field atribut (sepakati dengan orang 2)
+  const FIELD = { id: 'id', nama: 'nama', tinggi: 'tinggi', jenis: 'jenis' };
+  // =====================================
+
+  const viewer = new Cesium.Viewer('cesiumContainer', {
+    terrain: Cesium.Terrain.fromWorldTerrain(),
+    baseLayerPicker: false,
+    timeline: false,
+    animation: false,
+    geocoder: false,
+  });
+
+  function flyHome() {
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat - 0.012, 1200),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-35), roll: 0 },
+      duration: 2,
+    });
+  }
+  flyHome();
+
+  // ---------- Data bangunan (dummy) ----------
+  function box(lon, lat, w, h) {
+    return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]];
+  }
+  const dummy = {
+    type: 'FeatureCollection',
+    features: [
+      ['B001', 'Gedung A (dummy)', 30, 'Perkantoran', 116.6990, -0.9700, 0.0004, 0.0003],
+      ['B002', 'Gedung B (dummy)', 45, 'Perkantoran', 116.7000, -0.9702, 0.0003, 0.0004],
+      ['B003', 'Gedung C (dummy)', 20, 'Fasilitas umum', 116.7008, -0.9698, 0.0005, 0.0003],
+      ['B004', 'Gedung D (dummy)', 60, 'Perkantoran', 116.7015, -0.9704, 0.0003, 0.0003],
+      ['B005', 'Gedung E (dummy)', 15, 'Hunian', 116.6985, -0.9706, 0.0004, 0.0003],
+    ].map(([id, nama, tinggi, jenis, lon, lat, w, h]) => ({
+      type: 'Feature',
+      properties: { [FIELD.id]: id, [FIELD.nama]: nama, [FIELD.tinggi]: tinggi, [FIELD.jenis]: jenis },
+      geometry: { type: 'Polygon', coordinates: box(lon, lat, w, h) },
+    })),
+  };
+
+  let buildingsDS;
+  Cesium.GeoJsonDataSource.load(BUILDINGS_URL || dummy, { clampToGround: false }).then(ds => {
+    buildingsDS = ds;
+    ds.entities.values.forEach(e => {
+      const tinggi = Number(e.properties[FIELD.tinggi]?.getValue() ?? 10);
+      e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
+      e.polygon.extrudedHeight = tinggi;
+      e.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
+      e.polygon.material = Cesium.Color.fromCssColorString('#4aa3ff').withAlpha(0.85);
+      e.polygon.outline = true;
+      e.polygon.outlineColor = Cesium.Color.WHITE;
+    });
+    viewer.dataSources.add(ds);
+  });
+
+  // ---------- Klik objek -> atribut ----------
+  const infoBox = document.getElementById('info');
+  const infoTable = document.getElementById('infoTable');
+  viewer.selectedEntityChanged.addEventListener(entity => {
+    if (!entity || !entity.properties) { infoBox.style.display = 'none'; return; }
+    const p = entity.properties.getValue(Cesium.JulianDate.now());
+    infoTable.innerHTML = [
+      ['ID', p[FIELD.id]],
+      ['Nama', p[FIELD.nama]],
+      ['Tinggi', p[FIELD.tinggi] + ' m'],
+      ['Jenis', p[FIELD.jenis]],
+    ].map(([k, v]) => `<tr><td>${k}</td><td>${v ?? '-'}</td></tr>`).join('');
+    infoBox.style.display = 'block';
+  });
+  // Matikan balloon bawaan Cesium supaya pakai panel sendiri
+  viewer.infoBox.container.style.display = 'none';
+
+  // ---------- Layer control ----------
+  const baseLayer = () => viewer.imageryLayers.get(0);
+  const worldTerrain = viewer.terrainProvider;
+  document.getElementById('chkOrtho').onchange = e => { baseLayer().show = e.target.checked; };
+  document.getElementById('sldAlpha').oninput = e => { baseLayer().alpha = Number(e.target.value); };
+  document.getElementById('chkTerrain').onchange = e => {
+    viewer.scene.terrainProvider = e.target.checked ? viewer.scene.terrainProvider : new Cesium.EllipsoidTerrainProvider();
+    if (e.target.checked) viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain());
+  };
+  document.getElementById('chkBuildings').onchange = e => { if (buildingsDS) buildingsDS.show = e.target.checked; };
+  document.getElementById('btnFly').onclick = flyHome;
+
+  // ---------- Dashboard lingkungan (contoh sederhana, bisa diganti orang 4) ----------
+  async function loadEnv() {
+    const body = document.getElementById('envBody');
+    try {
+      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation`).then(r => r.json());
+      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10`).then(r => r.json());
+      const [wd, ad] = await Promise.all([w, a]);
+      const c = wd.current, q = ad.current;
+      body.innerHTML = `
+        <div>Suhu: <b>${c.temperature_2m} °C</b></div>
+        <div>Kelembapan: <b>${c.relative_humidity_2m} %</b></div>
+        <div>Angin: <b>${c.wind_speed_10m} km/j</b></div>
+        <div>Hujan: <b>${c.precipitation} mm</b></div>
+        <div>PM2.5: <b>${q.pm2_5} µg/m³</b></div>`;
+      document.getElementById('envTime').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
+    } catch (err) {
+      body.textContent = 'Gagal memuat data API.';
+      console.error(err);
+    }
+  }
+  loadEnv();
+  setInterval(loadEnv, 10 * 60 * 1000); // refresh tiap 10 menit
+</script>
+</body>
+</html>
