@@ -265,8 +265,8 @@
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
   const EXTRA_LAYERS = [
     { key: 'landcover', name: 'Tutupan lahan',  assetId: null, opacity: 0.6 },
-    { key: 'roads',     name: 'Jaringan jalan', url: null, color: '#ffb347' },
-    { key: 'contour',   name: 'Kontur',         assetId: null },
+    // Kontur: GeoJSON yang sudah diupload ke Cesium ion. Isi Asset ID-nya di ionGeojson.
+    { key: 'contour',   name: 'Kontur',         ionGeojson: 6255424, color: '#ff9f43' },
     { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
     { key: 'hillshade', name: 'Hillshade',      assetId: 6255421, opacity: 0.6 },
   ];
@@ -413,11 +413,11 @@
         vis = v;
         if (!ds && v) {
           try {
-            loading = loading || Cesium.GeoJsonDataSource.load(url, {
-              stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 3, clampToGround: true,
-            }).then(d => { ds = d; viewer.dataSources.add(d); setStatus(key, 'Dimuat dari ' + url, 'ok'); });
+            loading = loading || Promise.resolve(typeof url === 'function' ? url() : url).then(src => Cesium.GeoJsonDataSource.load(src, {
+              stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 2, clampToGround: true,
+            })).then(d => { ds = d; viewer.dataSources.add(d); setStatus(key, 'Layer dimuat', 'ok'); });
             await loading;
-          } catch (e) { loading = null; console.error(e); setStatus(key, 'Gagal memuat ' + url + ': ' + (e && e.message ? e.message : e), 'err'); return; }
+          } catch (e) { loading = null; console.error(e); setStatus(key, 'Gagal memuat layer: ' + (e && e.message ? e.message : e), 'err'); return; }
         }
         if (ds) ds.show = vis;
       },
@@ -458,7 +458,7 @@
     return null;
   }
 
-  const UNIFORM = Cesium.Color.fromCssColorString('#cfae84').withAlpha(0.97);
+  const UNIFORM = Cesium.Color.fromCssColorString('#cfae84').withAlpha(1);
   const HIGHLIGHT = Cesium.Color.fromCssColorString('#22b8ff');
   const RAMP = ['#ffe9a8', '#f08a24', '#8c2d19'].map(c => Cesium.Color.fromCssColorString(c));
   let bldDS = null, bldVisible = true, metas = [], metaByEntity = new Map();
@@ -467,7 +467,7 @@
   function rampColor(t) {
     t = Math.min(1, Math.max(0, t));
     const seg = t < 0.5 ? 0 : 1, u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-    return Cesium.Color.lerp(RAMP[seg], RAMP[seg + 1], u, new Cesium.Color()).withAlpha(0.97);
+    return Cesium.Color.lerp(RAMP[seg], RAMP[seg + 1], u, new Cesium.Color()).withAlpha(1);
   }
   function colorFor(m) {
     if (colorMode === 'uniform' || !m.hasHeight) return UNIFORM;
@@ -563,8 +563,8 @@
   ];
   ALL_LAYERS.forEach(L => {
     if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl('landcover', L.assetId, L.opacity);
-    else if (['contour', 'slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.key, L.assetId, L.opacity);
-    else if (L.key === 'roads' && L.url) ctrl.roads = geojsonCtrl('roads', L.url, L.color);
+    else if (['slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.key, L.assetId, L.opacity);
+    else if (L.key === 'contour' && L.ionGeojson) ctrl.contour = geojsonCtrl('contour', () => Cesium.IonResource.fromAssetId(L.ionGeojson), L.color);
     const has = !!ctrl[L.key];
 
     const row = document.createElement('div');
