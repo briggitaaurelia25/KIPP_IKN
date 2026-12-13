@@ -4,71 +4,88 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KIPP IKN Digital Twin</title>
+  <!-- Penangkap error: dipasang paling awal supaya kegagalan memuat Cesium atau error kode tampil di layar -->
+  <script>
+    function showBanner(msg) {
+      var b = document.getElementById('banner');
+      if (!b) { b = document.createElement('div'); b.id = 'banner'; (document.body || document.documentElement).appendChild(b); }
+      b.style.cssText = 'position:fixed;z-index:99999;top:0;left:0;right:0;background:#8b1e1e;color:#fff;padding:10px 16px;font:14px system-ui,sans-serif;text-align:center';
+      b.textContent = msg;
+    }
+    window.addEventListener('error', function (e) {
+      if (e.target && e.target !== window && (e.target.src || e.target.href)) showBanner('Gagal memuat file: ' + (e.target.src || e.target.href));
+      else showBanner('Error: ' + (e.message || 'tidak diketahui') + '  (tekan F12 lalu tab Console untuk detail)');
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      showBanner('Error: ' + ((e.reason && e.reason.message) || e.reason));
+    });
+  </script>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
   <style>
     :root {
-  --side: 296px;
-  --paper: #0f1512;
-  --card: rgba(17, 24, 22, .88);
-  --ink: #e6efe9;
-  --muted: #8fa399;
-  --line: #2b3832;
-  --green: #35a981;
-  --green-soft: #1f3a30;
-  --amber: #c9822b;
-  --shadow: 0 6px 24px rgba(0, 0, 0, .5);
-  --surface: #1b2420;
-  --soft: #222d28;
-  --soft2: #2a362f;
-}
+      --side: 296px;
+      --card: rgba(11, 17, 32, .86);
+      --ink: #e8eefc;
+      --muted: #8fa0bf;
+      --line: rgba(255, 255, 255, .10);
+      --accent: #4aa3ff;
+      --accent-ink: #06121f;
+      --accent-soft: rgba(74, 163, 255, .16);
+      --surface: rgba(255, 255, 255, .07);
+      --soft: rgba(255, 255, 255, .055);
+      --shadow: 0 8px 28px rgba(0, 0, 0, .45);
+    }
     * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #dfe6e1; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #0b1120; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; }
     #cesiumContainer { position: absolute; inset: 0; }
     button { font: inherit; color: inherit; cursor: pointer; }
-    .card { position: absolute; z-index: 10; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-    .serif { font-family: Georgia, "Times New Roman", serif; }
-    .muted { color: var(--muted); }
+    .card { position: absolute; z-index: 10; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
     /* ---------- Brand ---------- */
     #brand { top: 16px; left: 16px; width: var(--side); padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
-    #brand .mark { width: 38px; height: 38px; border-radius: 10px; background: var(--green); display: grid; place-items: center; flex: none; }
+    #brand .mark { width: 38px; height: 38px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; flex: none; }
     #brand h1 { margin: 0; font-size: 18px; line-height: 1.1; }
     #brand small { color: var(--muted); font-size: 11px; }
     #btnSide { margin-left: auto; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); }
 
     /* ---------- Sidebar ---------- */
     #sidebar { top: 84px; left: 16px; bottom: 44px; width: var(--side); overflow-y: auto; padding: 6px 14px 14px; }
-    #sidebar.hidden, #brand .mark.hidden { display: none; }
+    #sidebar.hidden { display: none; }
     details { border-bottom: 1px solid var(--line); padding: 10px 0; }
     details:last-child { border-bottom: 0; }
-    summary { cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--green); list-style: none; display: flex; justify-content: space-between; }
-    summary::after { content: "▾"; color: var(--muted); }
+    summary { cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); list-style: none; display: flex; justify-content: space-between; }
+    summary::after { content: "▾"; }
     details:not([open]) summary::after { content: "▸"; }
     summary::-webkit-details-marker { display: none; }
     .lyr { padding: 9px 0 3px; }
     .chk { display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .chk input { position: absolute; opacity: 0; }
-    .chk .box { width: 20px; height: 20px; border: 2px solid #b8b09e; border-radius: 6px; background: #fff; display: grid; place-items: center; flex: none; transition: .15s; }
-    .chk input:checked + .box { background: var(--green); border-color: var(--green); }
-    .chk input:checked + .box::after { content: ""; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
-    .chk input:disabled + .box { opacity: .45; }
+    .chk .box { width: 20px; height: 20px; border: 2px solid #5b6b8a; border-radius: 6px; background: transparent; display: grid; place-items: center; flex: none; transition: .15s; }
+    .chk input:checked + .box { background: var(--accent); border-color: var(--accent); }
+    .chk input:checked + .box::after { content: ""; width: 5px; height: 10px; border: solid var(--accent-ink); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+    .chk input:disabled + .box { opacity: .4; }
     .chk .nm { flex: 1; }
     .chk .wait { display: block; font-size: 11px; color: var(--muted); }
-    .chk.off .nm { color: #98a39b; }
+    .chk.off .nm { color: #6c7a96; }
     .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; }
     .opac { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 30px; font-size: 12px; color: var(--muted); }
-    .opac input { flex: 1; accent-color: var(--green); }
+    .opac input { flex: 1; accent-color: var(--accent); }
     .opac b { width: 32px; text-align: right; font-weight: 500; }
-    .seg { display: flex; background: var(--soft2); border-radius: 10px; padding: 3px; margin-top: 10px; }
+    .stl { font-size: 11px; line-height: 1.35; margin: 4px 0 0 30px; color: var(--muted); }
+    .stl.ok { color: #6fd6a0; }
+    .stl.warn { color: #f0c060; }
+    .stl.err { color: #ff8a80; }
+    #sysStatus .stl { margin: 8px 0 0; }
+    .seg { display: flex; background: var(--soft); border-radius: 10px; padding: 3px; margin-top: 10px; }
     .seg button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 13px; }
-    .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
+    .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
     #ramp { margin-top: 12px; display: none; }
     #ramp .bar { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #ffe9a8, #f08a24, #8c2d19); }
     #ramp .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
     .places { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-    .pill { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; }
-    .pill:hover { border-color: var(--green); color: var(--green); }
+    .pill { border: 1px solid var(--line); background: var(--surface); border-radius: 16px; padding: 6px 12px; font-size: 13px; }
+    .pill:hover { border-color: var(--accent); color: var(--accent); }
     .lg { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
     .lg i { width: 16px; height: 16px; border-radius: 4px; flex: none; }
 
@@ -76,28 +93,31 @@
     #search { top: 16px; left: calc(var(--side) + 32px); width: min(440px, calc(100vw - var(--side) - 130px)); padding: 6px; display: flex; align-items: center; gap: 8px; }
     #search svg { margin-left: 8px; flex: none; }
     #q { flex: 1; min-width: 0; height: 36px; border: 0; background: transparent; font-size: 15px; outline: none; color: var(--ink); }
-    #results { position: absolute; top: 52px; left: 0; right: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; display: none; }
+    #q::placeholder { color: var(--muted); }
+    #results { position: absolute; top: 52px; left: 0; right: 0; background: #101a30; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; display: none; }
     #results div { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
-    #results div:hover { background: var(--green-soft); }
+    #results div:hover { background: var(--accent-soft); }
     #results small { color: var(--muted); }
 
     /* ---------- Toolbar ---------- */
     #tools { top: 16px; right: 16px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
     #tools button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; }
-    #tools button:hover { background: var(--green-soft); }
-    #tools button.on { background: var(--green); }
-    #tools button.on svg { stroke: #fff; }
+    #tools button:hover { background: var(--accent-soft); }
+    #tools button.on { background: var(--accent); }
+    #tools button.on svg { stroke: var(--accent-ink); }
     #tools svg, #search svg, #brand svg { stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #brand .mark svg { stroke: var(--accent-ink); }
 
     /* ---------- Info objek ---------- */
     #info { top: 72px; right: 76px; width: 330px; max-height: calc(100% - 260px); overflow-y: auto; padding: 18px; display: none; }
-    #btnClose { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
-    .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--green); background: var(--green-soft); padding: 3px 10px; border-radius: 10px; }
+    #btnClose { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+    .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 10px; }
     #infoName { margin: 8px 30px 12px 0; font-size: 21px; line-height: 1.2; }
     .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .facts div { background:var(--soft); border-radius: 10px; padding: 10px 12px; }
+    .facts div { background: var(--soft); border-radius: 10px; padding: 10px 12px; }
     .facts b { display: block; font-size: 22px; }
     .facts small { color: var(--muted); font-size: 11px; }
+    #infoCoord { margin-top: 10px; font-size: 12px; color: var(--muted); }
     #infoAttrs { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; }
     #infoAttrs td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
     #infoAttrs td:first-child { color: var(--muted); width: 42%; padding-right: 8px; }
@@ -106,26 +126,26 @@
     /* ---------- Dock lingkungan ---------- */
     #dock { left: calc(var(--side) + 32px); right: 76px; bottom: 16px; padding: 12px 14px; }
     #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    #dock .head b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
-    .live { width: 9px; height: 9px; border-radius: 50%; background: #d64545; animation: pulse 1.8s infinite; }
-    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(214,69,69,.55); } 70% { box-shadow: 0 0 0 9px rgba(214,69,69,0); } 100% { box-shadow: 0 0 0 0 rgba(214,69,69,0); } }
+    #dock .head b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+    .live { width: 9px; height: 9px; border-radius: 50%; background: #e5534b; animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(229,83,75,.6); } 70% { box-shadow: 0 0 0 9px rgba(229,83,75,0); } 100% { box-shadow: 0 0 0 0 rgba(229,83,75,0); } }
     #dock .head .sp { flex: 1; }
     #updated, #cam { font-size: 11px; color: var(--muted); }
-    #btnChart { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 11px; font-size: 12px; }
+    #btnChart { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 11px; font-size: 12px; }
     #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
-    .stat { background: #f2eee4; border-radius: 10px; padding: 9px 12px; border-left: 4px solid transparent; }
+    .stat { background: var(--soft); border-radius: 10px; padding: 9px 12px; border-left: 4px solid transparent; }
     .stat small { display: block; color: var(--muted); font-size: 11px; }
     .stat b { font-size: 19px; }
     .stat b em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
     .stat .sub { font-size: 11px; font-weight: 600; }
     #chartBox { display: none; margin-top: 10px; }
     #chartBox .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
-    #chartBox .tabs button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 12px; font-size: 12px; }
-    #chartBox .tabs button.on { background: var(--green); color: #fff; border-color: var(--green); }
+    #chartBox .tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 12px; }
+    #chartBox .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
     #chart { width: 100%; height: 150px; display: block; background: var(--soft); border-radius: 10px; }
     #dock .foot { margin-top: 8px; text-align: right; }
 
-    #toast { position: absolute; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 18px; font-size: 14px; display: none; max-width: 80%; text-align: center; box-shadow: var(--shadow); }
+    #toast { position: absolute; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%); background: #101a30; border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 10px 18px; font-size: 14px; display: none; max-width: 80%; text-align: center; box-shadow: var(--shadow); }
 
     @media (max-width: 960px) {
       #sidebar { display: none; }
@@ -142,8 +162,8 @@
   <div id="cesiumContainer"></div>
 
   <header id="brand" class="card">
-    <div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke:#fff"><path d="M3 20h18M5 20V9l5-3v14M14 20V4l5 3v13"/></svg></div>
-    <div class="tx"><h1 class="serif">KIPP IKN</h1><small>Digital Twin · EPSG:4326</small></div>
+    <div class="mark"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l5-3v14M14 20V4l5 3v13"/></svg></div>
+    <div class="tx"><h1>KIPP IKN</h1><small>Digital Twin · EPSG:4326</small></div>
     <button id="btnSide" title="Panel data"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
 
@@ -183,12 +203,12 @@
   <section id="info" class="card">
     <button id="btnClose" title="Tutup">✕</button>
     <span class="tag" id="infoTag">Bangunan</span>
-    <h2 id="infoName" class="serif">-</h2>
+    <h2 id="infoName">-</h2>
     <div class="facts">
       <div><b id="infoH">-</b><small>Tinggi bangunan</small></div>
       <div><b id="infoId">-</b><small>ID objek</small></div>
     </div>
-    <div class="muted" style="margin-top:10px;font-size:12px" id="infoCoord"></div>
+    <div id="infoCoord"></div>
     <table id="infoAttrs"><caption>Semua atribut</caption></table>
   </section>
 
@@ -224,14 +244,14 @@
 
   // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
   const ORTHO_ASSET_ID = 6255378;
-  // DTM terrain dari orang 1: Asset ID Cesium ion. null = pakai Cesium World Terrain.
+  // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
   const TERRAIN_ASSET_ID = null;
 
-  // Bangunan hasil digitasi: GeoJSON (EPSG:4326) di folder data/ pada repo.
-  // Kalau file tidak ditemukan, otomatis dipakai 5 bangunan contoh.
+  // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder data/ pada repo.
+  // Nama file harus persis sama (tanpa spasi/kurung). Kalau tidak ditemukan, dipakai 5 bangunan contoh.
   const BUILDINGS_URL = 'data/bangunan.geojson';
 
-  // Nama kolom atribut. Diisi daftar kemungkinan nama (huruf besar/kecil tidak dibedakan),
+  // Nama kolom atribut. Daftar kemungkinan nama (huruf besar/kecil tidak dibedakan);
   // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
   const FIELD = {
     id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
@@ -242,10 +262,9 @@
   const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
 
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
-  // Selama null, tampil nonaktif dengan tulisan "menunggu data".
   const EXTRA_LAYERS = [
     { key: 'landcover', name: 'Tutupan lahan',  assetId: null, opacity: 0.6 },
-    { key: 'roads',     name: 'Jaringan jalan', url: null, color: '#d9822b' },
+    { key: 'roads',     name: 'Jaringan jalan', url: null, color: '#ffb347' },
     { key: 'contour',   name: 'Kontur',         assetId: null },
     { key: 'slope',     name: 'Slope',          assetId: null, opacity: 0.6 },
     { key: 'hillshade', name: 'Hillshade',      assetId: null, opacity: 0.6 },
@@ -255,7 +274,7 @@
     ['Lahan terbuka', '#f0c040'], ['Lahan terbangun', '#e5534b'],
   ];
 
-  // Tombol lokasi tambahan (selain "Seluruh kawasan"). Isi koordinat dari QGIS, contoh:
+  // Tombol lokasi tambahan (selain "Seluruh kawasan"), contoh:
   // { name: 'Istana Garuda', lon: 116.70, lat: -0.97, range: 700 }
   const PLACES = [];
 
@@ -282,18 +301,57 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  // ---------- Status yang tampil di panel ----------
+  const statuses = {};
+  function paintStatus(key) {
+    const el = document.getElementById('st-' + key), s = statuses[key];
+    if (!el || !s) return;
+    // Status normal tidak ditampilkan; hanya peringatan/error yang muncul
+    if (s.level === 'ok') { el.textContent = ''; el.className = 'stl'; return; }
+    el.textContent = s.text; el.className = 'stl ' + s.level;
+  }
+  function setStatus(key, text, level = 'ok') { statuses[key] = { text, level }; paintStatus(key); }
+
+  if (location.protocol === 'file:') {
+    setStatus('page', 'Halaman dibuka lewat file://. Data GeoJSON tidak bisa dibaca dari sini. Gunakan Live Server atau GitHub Pages.', 'err');
+  } else {
+    setStatus('page', 'Halaman: ' + location.origin + ' (pastikan alamat ini ada di Allowed URLs token Cesium ion)', 'ok');
+  }
+
   // ---------- Viewer ----------
   let CENTER = { lon: 116.703, lat: -0.974 };           // diganti otomatis dari data bangunan
+  const terrain = TERRAIN_ASSET_ID
+    ? new Cesium.Terrain(Cesium.CesiumTerrainProvider.fromIonAssetId(TERRAIN_ASSET_ID))
+    : Cesium.Terrain.fromWorldTerrain();
   const viewer = new Cesium.Viewer('cesiumContainer', {
-    terrain: TERRAIN_ASSET_ID
-      ? new Cesium.Terrain(Cesium.CesiumTerrainProvider.fromIonAssetId(TERRAIN_ASSET_ID))
-      : Cesium.Terrain.fromWorldTerrain(),
+    terrain,
     baseLayerPicker: false, timeline: false, animation: false, geocoder: false,
     homeButton: false, sceneModePicker: false, navigationHelpButton: false,
     fullscreenButton: false, infoBox: false, selectionIndicator: false,
   });
   viewer.scene.globe.depthTestAgainstTerrain = true;
+  viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#16213a');
   viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
+
+  setStatus('terrain', 'Terrain: ' + (TERRAIN_ASSET_ID ? 'aset #' + TERRAIN_ASSET_ID : 'Cesium World Terrain'), 'ok');
+  terrain.errorEvent.addEventListener(err => {
+    setStatus('terrain', 'Terrain gagal dimuat (' + (err && err.message ? err.message : 'error') + '). Memakai bola datar. Cek Asset ID dan token.', 'err');
+    viewer.scene.terrainProvider = new Cesium.EllipsoidTerrainProvider();
+  });
+
+  // Peta dasar bawaan; kalau gagal (mis. token ditolak) pakai OpenStreetMap supaya peta tetap terlihat
+  const baseLayer = viewer.imageryLayers.get(0);
+  let osmAdded = false;
+  setStatus('base', 'Peta dasar: Cesium ion', 'ok');
+  if (baseLayer && baseLayer.errorEvent) {
+    baseLayer.errorEvent.addEventListener(err => {
+      setStatus('base', 'Peta dasar Cesium ion ditolak/gagal (' + (err && err.message ? err.message : 'error') + '). Cek Allowed URLs token. Sementara dipakai OpenStreetMap.', 'err');
+      if (!osmAdded) {
+        osmAdded = true;
+        viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }), 0);
+      }
+    });
+  }
 
   // ---------- Kamera ----------
   let viewCenter = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 30), viewRange = 1500;
@@ -323,22 +381,31 @@
 
   // ---------- Pembuat kontrol layer ----------
   const ctrl = {};
-  function imageryCtrl(assetId, alpha0) {
+  function imageryCtrl(key, assetId, alpha0) {
     let layer = null, loading = null, vis = false, alpha = alpha0 ?? 1;
     const ensure = () => loading || (loading = Cesium.IonImageryProvider.fromAssetId(assetId).then(p => {
+      p.errorEvent.addEventListener(err => setStatus(key, 'Gagal memuat tile aset #' + assetId + ': ' + (err && err.message ? err.message : 'error'), 'err'));
       layer = viewer.imageryLayers.addImageryProvider(p);
-      layer.alpha = alpha; layer.show = vis; return layer;
+      layer.alpha = alpha; layer.show = vis;
+      setStatus(key, 'Aset #' + assetId + ' dimuat', 'ok');
+      return layer;
     }));
     return {
       async show(v) {
         vis = v;
         if (!v && !layer) return;
-        try { (await ensure()).show = vis; } catch (e) { console.error(e); toast('Gagal memuat layer dari Cesium ion (cek Asset ID).'); }
+        try {
+          if (!layer) setStatus(key, 'Memuat aset #' + assetId + '…', 'warn');
+          (await ensure()).show = vis;
+        } catch (e) {
+          loading = null; console.error(e);
+          setStatus(key, 'Gagal memuat aset #' + assetId + ': ' + (e && e.message ? e.message : e) + '. Cek Asset ID, status aset (harus Complete), dan token.', 'err');
+        }
       },
       alpha(a) { alpha = a; if (layer) layer.alpha = a; },
     };
   }
-  function geojsonCtrl(url, color) {
+  function geojsonCtrl(key, url, color) {
     let ds = null, loading = null, vis = false;
     return {
       async show(v) {
@@ -347,9 +414,9 @@
           try {
             loading = loading || Cesium.GeoJsonDataSource.load(url, {
               stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 3, clampToGround: true,
-            }).then(d => { ds = d; viewer.dataSources.add(d); });
+            }).then(d => { ds = d; viewer.dataSources.add(d); setStatus(key, 'Dimuat dari ' + url, 'ok'); });
             await loading;
-          } catch (e) { console.error(e); toast('Gagal memuat ' + url); return; }
+          } catch (e) { loading = null; console.error(e); setStatus(key, 'Gagal memuat ' + url + ': ' + (e && e.message ? e.message : e), 'err'); return; }
         }
         if (ds) ds.show = vis;
       },
@@ -357,12 +424,13 @@
     };
   }
 
-  // Orthophoto
-  ctrl.ortho = (() => {
-    const base = viewer.imageryLayers.get(0);
-    if (!ORTHO_ASSET_ID) return { show(v) { base.show = v; }, alpha(a) { base.alpha = a; } };
-    return imageryCtrl(ORTHO_ASSET_ID, 1);
-  })();
+  // Orthophoto (tanpa pengaturan opacity)
+  if (ORTHO_ASSET_ID) {
+    ctrl.ortho = imageryCtrl('ortho', ORTHO_ASSET_ID, 1);
+  } else {
+    ctrl.ortho = { show(v) { baseLayer.show = v; }, alpha() {} };
+    setStatus('ortho', 'ORTHO_ASSET_ID belum diisi, memakai imagery bawaan', 'warn');
+  }
 
   // ---------- Bangunan ----------
   function box(lon, lat, w, h) { return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]]; }
@@ -379,8 +447,17 @@
       geometry: { type: 'Polygon', coordinates: box(lon, lat, w, h) },
     })),
   };
+  function firstCoord(o) {
+    if (Array.isArray(o)) {
+      if (typeof o[0] === 'number') return o;
+      for (const x of o) { const r = firstCoord(x); if (r) return r; }
+      return null;
+    }
+    if (o && typeof o === 'object') return firstCoord(o.features || o.geometry || o.coordinates || null);
+    return null;
+  }
 
-  const UNIFORM = Cesium.Color.fromCssColorString('#e8dcc4').withAlpha(0.97);
+  const UNIFORM = Cesium.Color.fromCssColorString('#cfae84').withAlpha(0.97);
   const HIGHLIGHT = Cesium.Color.fromCssColorString('#22b8ff');
   const RAMP = ['#ffe9a8', '#f08a24', '#8c2d19'].map(c => Cesium.Color.fromCssColorString(c));
   let bldDS = null, bldVisible = true, metas = [], metaByEntity = new Map();
@@ -405,16 +482,22 @@
   $('modeHeight').onclick = () => { colorMode = 'height'; $('modeHeight').classList.add('on'); $('modeUniform').classList.remove('on'); styleBuildings(); };
 
   async function loadBuildings() {
-    let data;
-    try {
-      const r = await fetch(BUILDINGS_URL);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      data = await r.json();
-    } catch (e) {
-      console.warn('File bangunan tidak terbaca, pakai data contoh:', e);
-      data = DUMMY;
-      toast('File ' + BUILDINGS_URL + ' tidak ditemukan. Menampilkan bangunan contoh.', 6000);
+    let data = null, problem = null;
+    if (location.protocol === 'file:') {
+      problem = 'halaman dibuka lewat file:// (pakai Live Server atau GitHub Pages)';
+    } else {
+      try {
+        const r = await fetch(BUILDINGS_URL + '?v=' + Date.now());
+        if (!r.ok) throw new Error('file ' + BUILDINGS_URL + ' tidak ditemukan (HTTP ' + r.status + '). Cek nama dan lokasi file di repo');
+        data = await r.json();
+        const fc = firstCoord(data);
+        if (!fc) throw new Error('GeoJSON tidak berisi koordinat');
+        if (Math.abs(fc[0]) > 180 || Math.abs(fc[1]) > 90) throw new Error('koordinat bukan derajat (bukan EPSG:4326). Ekspor ulang dari QGIS dengan CRS EPSG:4326');
+      } catch (e) { problem = e.message || String(e); data = null; }
     }
+    const usedDummy = !data;
+    if (usedDummy) data = DUMMY;
+
     try {
       const ds = await Cesium.GeoJsonDataSource.load(data, { clampToGround: false });
       const now = Cesium.JulianDate.now(), allPts = [];
@@ -452,21 +535,34 @@
         viewCenter = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 30);
         viewRange = Math.max(500, bs.radius * 2.4);
       }
-    } catch (err) { console.error(err); toast('Gagal membaca GeoJSON bangunan.'); }
+
+      if (usedDummy) {
+        setStatus('buildings', 'Memakai 5 bangunan CONTOH karena: ' + problem, 'err');
+      } else if (!metas.length) {
+        setStatus('buildings', 'File terbaca tetapi tidak ada poligon bangunan di dalamnya', 'err');
+      } else if (!hs.length) {
+        setStatus('buildings', metas.length + ' bangunan dimuat, tapi kolom tinggi tidak ditemukan (dipakai ' + DEFAULT_HEIGHT + ' m). Tambahkan nama kolom di FIELD.tinggi.', 'warn');
+      } else {
+        setStatus('buildings', metas.length + ' bangunan dimuat dari ' + BUILDINGS_URL + ' (' + hs.length + ' punya tinggi)', 'ok');
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus('buildings', 'Gagal membaca GeoJSON: ' + (err && err.message ? err.message : err), 'err');
+    }
   }
   ctrl.buildings = { show(v) { bldVisible = v; if (bldDS) bldDS.show = v; }, alpha() {} };
 
   // ---------- Panel layer ----------
   const layerState = {};
   const ALL_LAYERS = [
-    { key: 'ortho', name: 'Orthophoto', on: true, has: true },
-    { key: 'buildings', name: 'Bangunan 3D (LOD1)', on: true, has: true },
+    { key: 'ortho', name: 'Orthophoto', on: true },
+    { key: 'buildings', name: 'Bangunan 3D (LOD1)', on: true },
     ...EXTRA_LAYERS,
   ];
   ALL_LAYERS.forEach(L => {
-    if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl(L.assetId, L.opacity);
-    else if (['contour', 'slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.assetId, L.opacity);
-    else if (L.key === 'roads' && L.url) ctrl.roads = geojsonCtrl(L.url, L.color);
+    if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl('landcover', L.assetId, L.opacity);
+    else if (['contour', 'slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.key, L.assetId, L.opacity);
+    else if (L.key === 'roads' && L.url) ctrl.roads = geojsonCtrl('roads', L.url, L.color);
     const has = !!ctrl[L.key];
 
     const row = document.createElement('div');
@@ -477,8 +573,8 @@
         <span class="box"></span>
         <span class="nm">${L.color ? `<i class="sw" style="background:${L.color}"></i>` : ''}${L.name}${has ? '' : '<span class="wait">menunggu data</span>'}</span>
       </label>
-      ${L.opacity !== undefined ? `<div class="opac"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="${L.opacity}" ${has ? '' : 'disabled'}><b>${Math.round(L.opacity * 100)}%</b></div>` : ''}
-      ${L.key === 'ortho' ? `<div class="opac"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="1"><b>100%</b></div>` : ''}`;
+      ${has ? `<div class="stl" id="st-${L.key}"></div>` : ''}
+      ${L.opacity !== undefined ? `<div class="opac"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="${L.opacity}" ${has ? '' : 'disabled'}><b>${Math.round(L.opacity * 100)}%</b></div>` : ''}`;
     $('layerList').appendChild(row);
 
     const cb = row.querySelector('input[type=checkbox]');
@@ -490,6 +586,8 @@
     if (sl) sl.oninput = () => { ctrl[L.key].alpha(Number(sl.value)); readout.textContent = Math.round(sl.value * 100) + '%'; };
     if (L.on) ctrl[L.key].show(true);
   });
+  Object.keys(statuses).forEach(paintStatus);
+
   function updateLegend() {
     const on = layerState.landcover && layerState.landcover.checked && !layerState.landcover.disabled;
     $('legendBox').style.display = on ? 'block' : 'none';
@@ -544,7 +642,7 @@
     const hits = metas.filter(m => m.id.toLowerCase().includes(s) || m.nama.toLowerCase().includes(s)).slice(0, 8);
     results.innerHTML = hits.length
       ? hits.map(m => `<div data-i="${metas.indexOf(m)}">${m.nama || 'Bangunan ' + m.id}<small>ID ${m.id}</small></div>`).join('')
-      : '<div style="color:#6b786f;cursor:default">Tidak ada hasil</div>';
+      : '<div style="color:#8fa0bf;cursor:default">Tidak ada hasil</div>';
     results.style.display = 'block';
   });
   results.addEventListener('click', ev => {
@@ -594,11 +692,11 @@
   // ---------- Monitoring: Open-Meteo ----------
   // Kategori PM2.5 mengacu ke ISPU (ug/m3). Cek ulang angka sebelum masuk laporan.
   const PM25_LEVELS = [
-    { max: 15.5,     label: 'Baik',               color: '#2e9e5b', status: 'Kondisi normal' },
-    { max: 55.4,     label: 'Sedang',             color: '#d4a017', status: 'Perlu perhatian' },
+    { max: 15.5,     label: 'Baik',               color: '#2ecc71', status: 'Kondisi normal' },
+    { max: 55.4,     label: 'Sedang',             color: '#f1c40f', status: 'Perlu perhatian' },
     { max: 150.4,    label: 'Tidak sehat',        color: '#e67e22', status: 'Tidak sehat' },
-    { max: 250.4,    label: 'Sangat tidak sehat', color: '#d64545', status: 'Sangat tidak sehat' },
-    { max: Infinity, label: 'Berbahaya',          color: '#8e44ad', status: 'Berbahaya' },
+    { max: 250.4,    label: 'Sangat tidak sehat', color: '#e74c3c', status: 'Sangat tidak sehat' },
+    { max: Infinity, label: 'Berbahaya',          color: '#b56bdc', status: 'Berbahaya' },
   ];
   const pmLevel = v => PM25_LEVELS.find(l => v <= l.max);
   let series = { pm: null, temp: null }, chartKey = 'pm', envEntity = null;
@@ -622,15 +720,15 @@
     const W = W0, H = H0, s = series[chartKey];
     ctx.font = '12px system-ui, sans-serif';
     const pts = s ? s.v.map((val, i) => ({ val, i })).filter(p => p.val != null) : [];
-    if (pts.length < 2) { ctx.fillStyle = '#6b786f'; ctx.fillText('Data belum tersedia', 12, 24); return; }
-    const color = chartKey === 'pm' ? pmLevel(pts[pts.length - 1].val).color : '#1f6f9e';
+    if (pts.length < 2) { ctx.fillStyle = '#8fa0bf'; ctx.fillText('Data belum tersedia', 12, 24); return; }
+    const color = chartKey === 'pm' ? pmLevel(pts[pts.length - 1].val).color : '#4aa3ff';
     const unit = chartKey === 'pm' ? 'µg/m³' : '°C';
     const vals = pts.map(p => p.val), min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
     const L = 46, R = 12, T = 12, B = 24, n = s.v.length - 1 || 1;
     const X = i => L + (i / n) * (W - L - R), Y = v => T + (1 - (v - min) / range) * (H - T - B);
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
     [0, .5, 1].forEach(f => { const y = T + f * (H - T - B); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); });
-    ctx.fillStyle = '#8fa399'; ctx.textAlign = 'right';
+    ctx.fillStyle = '#8fa0bf'; ctx.textAlign = 'right';
     ctx.fillText(max.toFixed(1), L - 6, T + 4); ctx.fillText(min.toFixed(1), L - 6, H - B + 4);
     ctx.textAlign = 'left'; ctx.fillText(unit, 4, 12);
     ctx.fillText(s.t[0].slice(11, 16), L, H - 6);
@@ -641,8 +739,8 @@
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X(last.i), Y(last.val), 4, 0, Math.PI * 2); ctx.fill();
   }
   $('btnChart').onclick = () => {
-    const box = $('chartBox'), open = box.style.display !== 'block';
-    box.style.display = open ? 'block' : 'none';
+    const boxEl = $('chartBox'), open = boxEl.style.display !== 'block';
+    boxEl.style.display = open ? 'block' : 'none';
     $('btnChart').textContent = open ? 'Grafik 24 jam ▴' : 'Grafik 24 jam ▾';
     if (open) drawChart();
   };
@@ -653,19 +751,20 @@
   function updateEnvMarker(temp, pm, lvl) {
     const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
     const color = Cesium.Color.fromCssColorString(lvl.color);
+    const pos = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
     if (!envEntity) {
       envEntity = viewer.entities.add({
-        position: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110),
+        position: pos,
         point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
         label: {
-          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.fromCssColorString(''#e6efe9''),
-          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#111816').withAlpha(0.95),
+          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
           backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
           heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
     } else {
-      envEntity.position = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
+      envEntity.position = pos;
       envEntity.point.outlineColor = color; envEntity.label.text = text;
     }
   }
@@ -700,7 +799,7 @@
           .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); }).then(j => j.flowSegmentData)));
       const avg = k => rows.reduce((s, r) => s + r[k], 0) / rows.length;
       const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
-      const st = ratio >= 0.8 ? ['Lancar', '#2e9e5b'] : ratio >= 0.5 ? ['Padat', '#d4a017'] : ['Macet', '#d64545'];
+      const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.5 ? ['Padat', '#f1c40f'] : ['Macet', '#e74c3c'];
       $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
       $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`; $('sTrLbl').style.color = st[1];
       $('sTrBox').style.borderLeftColor = st[1];
