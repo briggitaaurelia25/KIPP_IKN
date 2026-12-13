@@ -245,7 +245,7 @@
   // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
   const ORTHO_ASSET_ID =  6255378;
   // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
-  const TERRAIN_ASSET_ID = null;
+  const TERRAIN_ASSET_ID = 6255428;
 
   // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder data/ pada repo.
   // Nama file harus persis sama (tanpa spasi/kurung). Kalau tidak ditemukan, dipakai 5 bangunan contoh.
@@ -264,7 +264,6 @@
 
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
   const EXTRA_LAYERS = [
-    { key: 'landcover', name: 'Tutupan lahan',  assetId: null, opacity: 0.6 },
     // Kontur: GeoJSON yang sudah diupload ke Cesium ion. Isi Asset ID-nya di ionGeojson.
     { key: 'contour',   name: 'Kontur',         ionGeojson: 6255424, color: '#ff9f43' },
     { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
