@@ -240,10 +240,10 @@
   // =====================================================================
   //  KONFIGURASI — yang perlu diganti tim ada di bagian ini
   // =====================================================================
-  Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IndWdF9UbVp5bDdlZGdBMXciLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5NzE2NTY3Mn0.s5muWjDWSTCTkWA1_M7ZlsgVesIGBpIScs-PHH_LOMQ';
+  Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Im9qaGtLdkdZeDFHR00wSVAiLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5Njk5NzgxM30.A7mEjUs0KOPG_8ln5BvEDWF8OmVVX3ToaW4CBT7OhoY';
 
   // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
-  const ORTHO_ASSET_ID =  6255378;
+  const ORTHO_ASSET_ID = 6255378;
   // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
   const TERRAIN_ASSET_ID = null;
 
@@ -253,21 +253,25 @@
 
   // Nama kolom atribut. Daftar kemungkinan nama (huruf besar/kecil tidak dibedakan);
   // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
- const FIELD = {
-  id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
-  nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
-  tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
-  jenis:  ['amenity', 'building', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
-};
+  const FIELD = {
+    id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
+    nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
+    tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
+    jenis:  ['amenity', 'building', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
+  };
   const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
 
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
   const EXTRA_LAYERS = [
     { key: 'landcover', name: 'Tutupan lahan',  assetId: null, opacity: 0.6 },
     { key: 'roads',     name: 'Jaringan jalan', url: null, color: '#ffb347' },
-    { key: 'contour',   name: 'Kontur',         assetId: null },
-    { key: 'slope',     name: 'Slope',          assetId: null, opacity: 0.6 },
-    { key: 'hillshade', name: 'Hillshade',      assetId: null, opacity: 0.6 },
+    // Kontur: isi SALAH SATU saja.
+    //   geoAssetId = GeoJSON yang diupload ke Cesium ion (Asset ID)
+    //   url        = file GeoJSON di repo, mis. 'data/kontur.geojson'
+    //   assetId    = kontur yang sudah dijadikan gambar (imagery) di ion
+    { key: 'contour',   name: 'Kontur',         geoAssetId: 6255424, url: null, assetId: null, color: '#c9a66b' },
+    { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
+    { key: 'hillshade', name: 'Hillshade',      assetId: 6255421, opacity: 0.6 },
   ];
   const LANDCOVER_LEGEND = [
     ['Vegetasi', '#3fbf5f'], ['Tubuh air', '#4a6cf7'],
@@ -424,6 +428,47 @@
     };
   }
 
+  // GeoJSON yang diupload ke Cesium ion (mis. kontur). Kalau ion menyimpannya sebagai 3D Tiles,
+  // dicoba otomatis sebagai tileset.
+  function ionGeojsonCtrl(key, assetId, color) {
+    let ds = null, tiles = null, loading = null, vis = false;
+    async function load() {
+      try {
+        const res = await Cesium.IonResource.fromAssetId(assetId);
+        ds = await Cesium.GeoJsonDataSource.load(res, {
+          stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 2, clampToGround: true,
+        });
+        viewer.dataSources.add(ds);
+        setStatus(key, 'Aset GeoJSON #' + assetId + ' dimuat (' + ds.entities.values.length + ' objek)', 'ok');
+      } catch (e1) {
+        try {
+          tiles = await Cesium.Cesium3DTileset.fromIonAssetId(assetId);
+          viewer.scene.primitives.add(tiles);
+          setStatus(key, 'Aset #' + assetId + ' dimuat sebagai 3D Tiles', 'ok');
+        } catch (e2) { throw e1; }
+      }
+    }
+    return {
+      async show(v) {
+        vis = v;
+        if (!ds && !tiles && v) {
+          try {
+            setStatus(key, 'Memuat aset #' + assetId + '…', 'warn');
+            loading = loading || load();
+            await loading;
+          } catch (e) {
+            loading = null; console.error(e);
+            setStatus(key, 'Gagal memuat aset #' + assetId + ': ' + (e && e.message ? e.message : e) + '. Cek Asset ID, status aset (harus Complete), dan token.', 'err');
+            return;
+          }
+        }
+        if (ds) ds.show = vis;
+        if (tiles) tiles.show = vis;
+      },
+      alpha() {},
+    };
+  }
+
   // Orthophoto (tanpa pengaturan opacity)
   if (ORTHO_ASSET_ID) {
     ctrl.ortho = imageryCtrl('ortho', ORTHO_ASSET_ID, 1);
@@ -560,7 +605,9 @@
     ...EXTRA_LAYERS,
   ];
   ALL_LAYERS.forEach(L => {
-    if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl('landcover', L.assetId, L.opacity);
+    if (L.key === 'contour' && L.geoAssetId) ctrl.contour = ionGeojsonCtrl('contour', L.geoAssetId, L.color || '#c9a66b');
+    else if (L.key === 'contour' && L.url) ctrl.contour = geojsonCtrl('contour', L.url, L.color || '#c9a66b');
+    else if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl('landcover', L.assetId, L.opacity);
     else if (['contour', 'slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.key, L.assetId, L.opacity);
     else if (L.key === 'roads' && L.url) ctrl.roads = geojsonCtrl('roads', L.url, L.color);
     const has = !!ctrl[L.key];
