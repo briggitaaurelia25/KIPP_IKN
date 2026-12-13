@@ -249,7 +249,8 @@
 
   // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder data/ pada repo.
   // Nama file harus persis sama (tanpa spasi/kurung). Kalau tidak ditemukan, dipakai 5 bangunan contoh.
-  const BUILDINGS_URL = 'data/bangunan.geojson';
+  // File ini ada di folder utama repo (sejajar dengan index.html).
+  const BUILDINGS_URL = 'bangunan.geojson';
 
   // Nama kolom atribut. Daftar kemungkinan nama (huruf besar/kecil tidak dibedakan);
   // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
@@ -384,7 +385,7 @@
   function imageryCtrl(key, assetId, alpha0) {
     let layer = null, loading = null, vis = false, alpha = alpha0 ?? 1;
     const ensure = () => loading || (loading = Cesium.IonImageryProvider.fromAssetId(assetId).then(p => {
-      p.errorEvent.addEventListener(err => setStatus(key, 'Gagal memuat tile aset #' + assetId + ': ' + (err && err.message ? err.message : 'error'), 'err'));
+      p.errorEvent.addEventListener(err => console.warn('Tile gagal (' + key + '):', err && err.message));
       layer = viewer.imageryLayers.addImageryProvider(p);
       layer.alpha = alpha; layer.show = vis;
       setStatus(key, 'Aset #' + assetId + ' dimuat', 'ok');
@@ -493,6 +494,7 @@
         const fc = firstCoord(data);
         if (!fc) throw new Error('GeoJSON tidak berisi koordinat');
         if (Math.abs(fc[0]) > 180 || Math.abs(fc[1]) > 90) throw new Error('koordinat bukan derajat (bukan EPSG:4326). Ekspor ulang dari QGIS dengan CRS EPSG:4326');
+        if (fc[0] < 90 || fc[0] > 145 || fc[1] < -15 || fc[1] > 10) throw new Error('lokasi data (' + fc[0].toFixed(2) + ', ' + fc[1].toFixed(2) + ') di luar Indonesia. CRS layer di QGIS kemungkinan salah (mis. UTM 50 Utara padahal 50 Selatan)');
       } catch (e) { problem = e.message || String(e); data = null; }
     }
     const usedDummy = !data;
@@ -513,7 +515,7 @@
           hasHeight: h !== null, tinggi: h ?? DEFAULT_HEIGHT,
         };
         e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
-        e.polygon.extrudedHeight = m.tinggi;
+        e.polygon.extrudedHeight = Math.max(m.tinggi, 2);
         e.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
         e.polygon.perPositionHeight = false;
         e.polygon.outline = false;
@@ -624,7 +626,7 @@
     $('infoH').textContent = m.hasHeight ? fmt(m.tinggi) + ' m' : '-';
     $('infoId').textContent = m.id;
     $('infoCoord').textContent = `${Cesium.Math.toDegrees(c.latitude).toFixed(5)}°, ${Cesium.Math.toDegrees(c.longitude).toFixed(5)}°`;
-    const rows = Object.entries(m.props).map(([k, v]) => `<tr><td>${k}</td><td>${v === null || v === undefined || v === '' ? '-' : v}</td></tr>`).join('');
+    const rows = Object.entries(m.props).filter(([k]) => !/^zonal/i.test(k)).map(([k, v]) => `<tr><td>${k}</td><td>${v === null || v === undefined || v === '' ? '-' : v}</td></tr>`).join('');
     $('infoAttrs').innerHTML = '<caption>Semua atribut</caption>' + rows;
     panel.style.display = 'block';
   }
