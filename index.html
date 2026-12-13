@@ -243,7 +243,7 @@
   Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Im9qaGtLdkdZeDFHR00wSVAiLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5Njk5NzgxM30.A7mEjUs0KOPG_8ln5BvEDWF8OmVVX3ToaW4CBT7OhoY';
 
   // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
-  const ORTHO_ASSET_ID = 6255378;
+  const ORTHO_ASSET_ID =  6255378;
   // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
   const TERRAIN_ASSET_ID = null;
 
@@ -253,12 +253,12 @@
 
   // Nama kolom atribut. Daftar kemungkinan nama (huruf besar/kecil tidak dibedakan);
   // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
-  const FIELD = {
-    id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
-    nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
-    tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
-    jenis:  ['jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
-  };
+ const FIELD = {
+  id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
+  nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
+  tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
+  jenis:  ['amenity', 'building', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
+};
   const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
 
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
