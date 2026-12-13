@@ -3,331 +3,606 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Digital Twin KIPP IKN</title>
+  <title>KIPP IKN Digital Twin</title>
   <script src="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Cesium.js"></script>
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
   <style>
-    html, body, #cesiumContainer { width: 100%; height: 100%; margin: 0; overflow: hidden; font-family: system-ui, sans-serif; }
-    .panel { position: absolute; background: rgba(20,24,30,.88); color: #eee; padding: 12px 14px; border-radius: 8px; font-size: 13px; z-index: 10; }
-    .panel h3 { margin: 0 0 8px; font-size: 14px; }
-    .panel h4 { margin: 10px 0 4px; font-size: 12px; color: #9ab; text-transform: uppercase; letter-spacing: .04em; }
+    :root {
+  --side: 296px;
+  --paper: #0f1512;
+  --card: rgba(17, 24, 22, .88);
+  --ink: #e6efe9;
+  --muted: #8fa399;
+  --line: #2b3832;
+  --green: #35a981;
+  --green-soft: #1f3a30;
+  --amber: #c9822b;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  --surface: #1b2420;
+  --soft: #222d28;
+  --soft2: #2a362f;
+}
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #dfe6e1; color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; }
+    #cesiumContainer { position: absolute; inset: 0; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    .card { position: absolute; z-index: 10; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .serif { font-family: Georgia, "Times New Roman", serif; }
+    .muted { color: var(--muted); }
 
-    #title { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; padding: 8px 18px; }
-    #title b { font-size: 16px; }
-    #title div { font-size: 11px; color: #9ab; margin-top: 2px; }
+    /* ---------- Brand ---------- */
+    #brand { top: 16px; left: 16px; width: var(--side); padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+    #brand .mark { width: 38px; height: 38px; border-radius: 10px; background: var(--green); display: grid; place-items: center; flex: none; }
+    #brand h1 { margin: 0; font-size: 18px; line-height: 1.1; }
+    #brand small { color: var(--muted); font-size: 11px; }
+    #btnSide { margin-left: auto; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); }
 
-    #layers { top: 12px; left: 12px; width: 230px; max-height: calc(100% - 200px); overflow-y: auto; }
-    #layers label { display: block; margin: 4px 0; cursor: pointer; }
-    #layers label.disabled { color: #778; cursor: not-allowed; }
-    #layers input[type=range] { width: 100%; }
-    .btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .btnrow button { flex: 1 1 45%; padding: 6px; cursor: pointer; font-size: 12px; }
+    /* ---------- Sidebar ---------- */
+    #sidebar { top: 84px; left: 16px; bottom: 44px; width: var(--side); overflow-y: auto; padding: 6px 14px 14px; }
+    #sidebar.hidden, #brand .mark.hidden { display: none; }
+    details { border-bottom: 1px solid var(--line); padding: 10px 0; }
+    details:last-child { border-bottom: 0; }
+    summary { cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--green); list-style: none; display: flex; justify-content: space-between; }
+    summary::after { content: "▾"; color: var(--muted); }
+    details:not([open]) summary::after { content: "▸"; }
+    summary::-webkit-details-marker { display: none; }
+    .lyr { padding: 9px 0 3px; }
+    .chk { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .chk input { position: absolute; opacity: 0; }
+    .chk .box { width: 20px; height: 20px; border: 2px solid #b8b09e; border-radius: 6px; background: #fff; display: grid; place-items: center; flex: none; transition: .15s; }
+    .chk input:checked + .box { background: var(--green); border-color: var(--green); }
+    .chk input:checked + .box::after { content: ""; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+    .chk input:disabled + .box { opacity: .45; }
+    .chk .nm { flex: 1; }
+    .chk .wait { display: block; font-size: 11px; color: var(--muted); }
+    .chk.off .nm { color: #98a39b; }
+    .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; }
+    .opac { display: flex; align-items: center; gap: 8px; margin: 6px 0 0 30px; font-size: 12px; color: var(--muted); }
+    .opac input { flex: 1; accent-color: var(--green); }
+    .opac b { width: 32px; text-align: right; font-weight: 500; }
+    .seg { display: flex; background: var(--soft2); border-radius: 10px; padding: 3px; margin-top: 10px; }
+    .seg button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 13px; }
+    .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
+    #ramp { margin-top: 12px; display: none; }
+    #ramp .bar { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #ffe9a8, #f08a24, #8c2d19); }
+    #ramp .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .places { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pill { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; }
+    .pill:hover { border-color: var(--green); color: var(--green); }
+    .lg { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+    .lg i { width: 16px; height: 16px; border-radius: 4px; flex: none; }
 
-    #info { top: 60px; right: 12px; width: 240px; display: none; }
-    #info table { width: 100%; border-collapse: collapse; }
-    #info td { padding: 2px 0; vertical-align: top; }
-    #info td:first-child { color: #9ab; width: 70px; }
+    /* ---------- Search ---------- */
+    #search { top: 16px; left: calc(var(--side) + 32px); width: min(440px, calc(100vw - var(--side) - 130px)); padding: 6px; display: flex; align-items: center; gap: 8px; }
+    #search svg { margin-left: 8px; flex: none; }
+    #q { flex: 1; min-width: 0; height: 36px; border: 0; background: transparent; font-size: 15px; outline: none; color: var(--ink); }
+    #results { position: absolute; top: 52px; left: 0; right: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; display: none; }
+    #results div { padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+    #results div:hover { background: var(--green-soft); }
+    #results small { color: var(--muted); }
 
-    #legend { bottom: 12px; right: 12px; width: 190px; }
-    #legend .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
-    #legend .sw { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #fff8; flex: none; }
+    /* ---------- Toolbar ---------- */
+    #tools { top: 16px; right: 16px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+    #tools button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; }
+    #tools button:hover { background: var(--green-soft); }
+    #tools button.on { background: var(--green); }
+    #tools button.on svg { stroke: #fff; }
+    #tools svg, #search svg, #brand svg { stroke: var(--ink); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-    #env { bottom: 12px; left: 12px; width: 220px; }
-    #env div { margin: 3px 0; }
-    #env small { color: #9ab; }
+    /* ---------- Info objek ---------- */
+    #info { top: 72px; right: 76px; width: 330px; max-height: calc(100% - 260px); overflow-y: auto; padding: 18px; display: none; }
+    #btnClose { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+    .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--green); background: var(--green-soft); padding: 3px 10px; border-radius: 10px; }
+    #infoName { margin: 8px 30px 12px 0; font-size: 21px; line-height: 1.2; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .facts div { background:var(--soft); border-radius: 10px; padding: 10px 12px; }
+    .facts b { display: block; font-size: 22px; }
+    .facts small { color: var(--muted); font-size: 11px; }
+    #infoAttrs { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 13px; }
+    #infoAttrs td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+    #infoAttrs td:first-child { color: var(--muted); width: 42%; padding-right: 8px; }
+    #infoAttrs caption { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-bottom: 4px; }
 
-    #sensor { top: 60px; right: 12px; width: 250px; display: none; }
-    #sensor canvas { display: block; width: 100%; height: auto; }
-    #sensor .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; color: #111; font-weight: 600; font-size: 12px; }
-    #sensor small { color: #9ab; display: block; margin-top: 8px; }
+    /* ---------- Dock lingkungan ---------- */
+    #dock { left: calc(var(--side) + 32px); right: 76px; bottom: 16px; padding: 12px 14px; }
+    #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    #dock .head b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--green); }
+    .live { width: 9px; height: 9px; border-radius: 50%; background: #d64545; animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(214,69,69,.55); } 70% { box-shadow: 0 0 0 9px rgba(214,69,69,0); } 100% { box-shadow: 0 0 0 0 rgba(214,69,69,0); } }
+    #dock .head .sp { flex: 1; }
+    #updated, #cam { font-size: 11px; color: var(--muted); }
+    #btnChart { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 11px; font-size: 12px; }
+    #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+    .stat { background: #f2eee4; border-radius: 10px; padding: 9px 12px; border-left: 4px solid transparent; }
+    .stat small { display: block; color: var(--muted); font-size: 11px; }
+    .stat b { font-size: 19px; }
+    .stat b em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    .stat .sub { font-size: 11px; font-weight: 600; }
+    #chartBox { display: none; margin-top: 10px; }
+    #chartBox .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+    #chartBox .tabs button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 12px; font-size: 12px; }
+    #chartBox .tabs button.on { background: var(--green); color: #fff; border-color: var(--green); }
+    #chart { width: 100%; height: 150px; display: block; background: var(--soft); border-radius: 10px; }
+    #dock .foot { margin-top: 8px; text-align: right; }
+
+    #toast { position: absolute; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 18px; font-size: 14px; display: none; max-width: 80%; text-align: center; box-shadow: var(--shadow); }
+
+    @media (max-width: 960px) {
+      #sidebar { display: none; }
+      #sidebar.open { display: block; }
+      #brand { width: auto; }
+      #brand .tx small { display: none; }
+      #search { left: 190px; width: calc(100vw - 190px - 76px); }
+      #dock { left: 16px; }
+      #info { right: 16px; top: 72px; width: calc(100vw - 32px); max-width: 360px; }
+    }
   </style>
 </head>
 <body>
   <div id="cesiumContainer"></div>
 
-  <div id="title" class="panel">
-    <b>Digital Twin KIPP IKN</b>
-    <div>Kawasan Inti Pusat Pemerintahan, Ibu Kota Nusantara</div>
+  <header id="brand" class="card">
+    <div class="mark"><svg width="22" height="22" viewBox="0 0 24 24" style="stroke:#fff"><path d="M3 20h18M5 20V9l5-3v14M14 20V4l5 3v13"/></svg></div>
+    <div class="tx"><h1 class="serif">KIPP IKN</h1><small>Digital Twin · EPSG:4326</small></div>
+    <button id="btnSide" title="Panel data"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+
+  <aside id="sidebar" class="card">
+    <details open>
+      <summary>Data kawasan</summary>
+      <div id="layerList"></div>
+    </details>
+    <details open>
+      <summary>Warna bangunan</summary>
+      <div class="seg"><button id="modeUniform" class="on">Seragam</button><button id="modeHeight">Menurut tinggi</button></div>
+      <div id="ramp"><div class="bar"></div><div class="lbl"><span id="rampMin">-</span><span id="rampMax">-</span></div></div>
+    </details>
+    <details open>
+      <summary>Lokasi</summary>
+      <div id="placeList" class="places"></div>
+    </details>
+    <details id="legendBox" style="display:none" open>
+      <summary>Legenda tutupan lahan</summary>
+      <div id="legendBody"></div>
+    </details>
+  </aside>
+
+  <div id="search" class="card">
+    <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" placeholder="Cari nama atau ID bangunan…" autocomplete="off">
+    <div id="results"></div>
   </div>
 
-  <div id="layers" class="panel">
-    <h3>Layer Control</h3>
-    <h4>Dasar</h4>
-    <label><input type="checkbox" id="chkOrtho" checked> Orthophoto / Imagery</label>
-    <label>Transparansi imagery
-      <input type="range" id="sldAlpha" min="0" max="1" step="0.05" value="1">
-    </label>
-    <label><input type="checkbox" id="chkTerrain" checked> Terrain 3D</label>
-    <label><input type="checkbox" id="chkBuildings" checked> Bangunan 3D</label>
+  <div id="tools" class="card">
+    <button id="btnTop" title="Tampak atas"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button>
+    <button id="btnNorth" title="Hadap utara"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l5 17-5-4-5 4z"/></svg></button>
+    <button id="btnHome" title="Kembali ke tampilan awal"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg></button>
+    <button id="btnMeasure" title="Ukur jarak"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21zM8 12l2 2M11 9l2 2M14 6l2 2"/></svg></button>
+  </div>
 
-    <h4>Layer analisis</h4>
-    <div id="analysisList"></div>
-
-    <h4>Kamera</h4>
-    <div class="btnrow">
-      <button id="btnFly">Fly to KIPP</button>
-      <button id="btnTop">Tampak atas</button>
-      <button id="btnNorth">Hadap utara</button>
-      <button id="btnReset">Reset</button>
+  <section id="info" class="card">
+    <button id="btnClose" title="Tutup">✕</button>
+    <span class="tag" id="infoTag">Bangunan</span>
+    <h2 id="infoName" class="serif">-</h2>
+    <div class="facts">
+      <div><b id="infoH">-</b><small>Tinggi bangunan</small></div>
+      <div><b id="infoId">-</b><small>ID objek</small></div>
     </div>
-  </div>
+    <div class="muted" style="margin-top:10px;font-size:12px" id="infoCoord"></div>
+    <table id="infoAttrs"><caption>Semua atribut</caption></table>
+  </section>
 
-  <div id="info" class="panel">
-    <h3>Atribut Objek</h3>
-    <table id="infoTable"></table>
-  </div>
+  <section id="dock" class="card">
+    <div class="head">
+      <span class="live"></span><b>Kondisi kawasan</b>
+      <span id="updated"></span>
+      <span class="sp"></span>
+      <button id="btnChart">Grafik 24 jam ▾</button>
+    </div>
+    <div id="stats">
+      <div class="stat"><small>Suhu</small><b id="sTemp">-</b></div>
+      <div class="stat"><small>Kelembapan</small><b id="sHum">-</b></div>
+      <div class="stat"><small>Curah hujan</small><b id="sRain">-</b></div>
+      <div class="stat"><small>Angin</small><b id="sWind">-</b></div>
+      <div class="stat" id="sPmBox"><small>PM2.5</small><b id="sPm">-</b><div class="sub" id="sPmLbl"></div></div>
+      <div class="stat" id="sTrBox"><small>Lalu lintas</small><b id="sTr">-</b><div class="sub" id="sTrLbl"></div></div>
+    </div>
+    <div id="chartBox">
+      <div class="tabs"><button id="tabPm" class="on">PM2.5</button><button id="tabTemp">Suhu</button></div>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="foot"><span id="cam">Kamera: -</span></div>
+  </section>
 
-  <div id="legend" class="panel">
-    <h3>Legenda</h3>
-    <div id="legendBody"></div>
-  </div>
-
-  <div id="env" class="panel">
-    <h3>Kondisi Lingkungan</h3>
-    <div id="envBody">Memuat data...</div>
-    <small id="envTime"></small>
-  </div>
-
-  <div id="sensor" class="panel">
-    <h3>Sensor Lingkungan</h3>
-    <div id="sensorNow"></div>
-    <h4>PM2.5, 24 jam terakhir</h4>
-    <canvas id="cvPm" width="460" height="200"></canvas>
-    <h4>Suhu, 24 jam terakhir</h4>
-    <canvas id="cvTemp" width="460" height="200"></canvas>
-    <small>Sumber: Open-Meteo (titik pusat KIPP). Waktu: WITA.</small>
-  </div>
+  <div id="toast"></div>
 
 <script>
-  // ============ KONFIGURASI ============
+  // =====================================================================
+  //  KONFIGURASI — yang perlu diganti tim ada di bagian ini
+  // =====================================================================
   Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Im9qaGtLdkdZeDFHR00wSVAiLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5Njk5NzgxM30.A7mEjUs0KOPG_8ln5BvEDWF8OmVVX3ToaW4CBT7OhoY';
 
-  // Titik pusat KIPP IKN (cek ulang di QGIS)
-  const CENTER = { lon: 116.7000, lat: -0.9700 };
+  // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
+  const ORTHO_ASSET_ID = 6255378;
+  // DTM terrain dari orang 1: Asset ID Cesium ion. null = pakai Cesium World Terrain.
+  const TERRAIN_ASSET_ID = null;
 
-  // Sumber bangunan: ganti ke 'data/buildings.geojson' kalau file orang 2 sudah ada
-  const BUILDINGS_URL = null;
+  // Bangunan hasil digitasi: GeoJSON (EPSG:4326) di folder data/ pada repo.
+  // Kalau file tidak ditemukan, otomatis dipakai 5 bangunan contoh.
+  const BUILDINGS_URL = 'data/bangunan.geojson';
 
-  // Nama field atribut (sepakati dengan orang 2)
-  const FIELD = { id: 'id', nama: 'nama', tinggi: 'tinggi', jenis: 'jenis' };
-
-  // Warna bangunan per jenis (juga dipakai untuk legenda)
-  const JENIS_COLOR = {
-    'Perkantoran': '#4aa3ff',
-    'Fasilitas umum': '#ffb347',
-    'Hunian': '#6fcf97',
+  // Nama kolom atribut. Diisi daftar kemungkinan nama (huruf besar/kecil tidak dibedakan),
+  // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
+  const FIELD = {
+    id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
+    nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
+    tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
+    jenis:  ['jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
   };
-  const DEFAULT_COLOR = '#bbbbbb';
+  const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
 
-  // Layer analisis dari orang 1: isi assetId setelah diupload ke Cesium ion.
-  // Selama assetId masih null, checkbox-nya nonaktif.
-  const ANALYSIS_LAYERS = [
-    { name: 'Hillshade', assetId: null },
-    { name: 'Slope',     assetId: null },
-    { name: 'Kontur',    assetId: null },
+  // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
+  // Selama null, tampil nonaktif dengan tulisan "menunggu data".
+  const EXTRA_LAYERS = [
+    { key: 'landcover', name: 'Tutupan lahan',  assetId: null, opacity: 0.6 },
+    { key: 'roads',     name: 'Jaringan jalan', url: null, color: '#d9822b' },
+    { key: 'contour',   name: 'Kontur',         assetId: null },
+    { key: 'slope',     name: 'Slope',          assetId: null, opacity: 0.6 },
+    { key: 'hillshade', name: 'Hillshade',      assetId: null, opacity: 0.6 },
   ];
-  // =====================================
+  const LANDCOVER_LEGEND = [
+    ['Vegetasi', '#3fbf5f'], ['Tubuh air', '#4a6cf7'],
+    ['Lahan terbuka', '#f0c040'], ['Lahan terbangun', '#e5534b'],
+  ];
 
+  // Tombol lokasi tambahan (selain "Seluruh kawasan"). Isi koordinat dari QGIS, contoh:
+  // { name: 'Istana Garuda', lon: 116.70, lat: -0.97, range: 700 }
+  const PLACES = [];
+
+  // TomTom Traffic (developer.tomtom.com). key null = kotak lalu lintas menampilkan "belum aktif".
+  const TOMTOM_KEY = null;
+  const TRAFFIC_POINTS = []; // contoh: [{ lat: -0.974, lon: 116.703 }]; kosong = pakai pusat kawasan
+  // =====================================================================
+
+  const $ = id => document.getElementById(id);
+  const fmt = (n, d = 1) => Number(n).toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d });
+  function toast(msg, ms = 3500) {
+    const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = 'none'), ms);
+  }
+  function pick(props, keys) {
+    const low = {};
+    for (const k in props) low[k.toLowerCase()] = props[k];
+    for (const k of keys) { const v = low[k.toLowerCase()]; if (v !== undefined && v !== null && v !== '') return v; }
+    return null;
+  }
+  function toNum(v) {
+    if (v === null || v === undefined) return null;
+    const n = Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  // ---------- Viewer ----------
+  let CENTER = { lon: 116.703, lat: -0.974 };           // diganti otomatis dari data bangunan
   const viewer = new Cesium.Viewer('cesiumContainer', {
-    terrain: Cesium.Terrain.fromWorldTerrain(),
-    baseLayerPicker: false,
-    timeline: false,
-    animation: false,
-    geocoder: false,
+    terrain: TERRAIN_ASSET_ID
+      ? new Cesium.Terrain(Cesium.CesiumTerrainProvider.fromIonAssetId(TERRAIN_ASSET_ID))
+      : Cesium.Terrain.fromWorldTerrain(),
+    baseLayerPicker: false, timeline: false, animation: false, geocoder: false,
+    homeButton: false, sceneModePicker: false, navigationHelpButton: false,
+    fullscreenButton: false, infoBox: false, selectionIndicator: false,
   });
+  viewer.scene.globe.depthTestAgainstTerrain = true;
+  viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
 
   // ---------- Kamera ----------
-  function flyHome() {
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat - 0.012, 1200),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-35), roll: 0 },
-      duration: 2,
-    });
+  let viewCenter = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 30), viewRange = 1500;
+  function flyOverview() {
+    viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(viewCenter, 1),
+      { duration: 2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-40), viewRange) });
   }
-  function flyTop() {
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 2500),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
-      duration: 2,
-    });
+  function flyTo(p) {
+    viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 30), 1),
+      { duration: 2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-40), p.range || 700) });
   }
-  function faceNorth() {
+  $('btnHome').onclick = flyOverview;
+  $('btnTop').onclick = () => viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(viewCenter, 1),
+    { duration: 2, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-90), viewRange * 1.2) });
+  $('btnNorth').onclick = () => {
     const c = viewer.camera;
-    c.flyTo({
-      destination: c.positionWC,
-      orientation: { heading: 0, pitch: c.pitch, roll: 0 },
-      duration: 1,
-    });
+    c.flyTo({ destination: c.positionWC.clone(), orientation: { heading: 0, pitch: c.pitch, roll: 0 }, duration: 1 });
+  };
+  function updateCamera() {
+    const c = viewer.camera.positionCartographic;
+    $('cam').textContent = `Kamera ${Cesium.Math.toDegrees(c.latitude).toFixed(4)}°, ${Cesium.Math.toDegrees(c.longitude).toFixed(4)}° · alt ${Math.round(c.height)} m`;
   }
-  function resetAll() {
-    viewer.selectedEntity = undefined;
-    flyHome();
-  }
-  flyHome();
-  document.getElementById('btnFly').onclick = flyHome;
-  document.getElementById('btnTop').onclick = flyTop;
-  document.getElementById('btnNorth').onclick = faceNorth;
-  document.getElementById('btnReset').onclick = resetAll;
+  viewer.camera.percentageChanged = 0.01;
+  viewer.camera.changed.addEventListener(updateCamera);
+  viewer.camera.moveEnd.addEventListener(updateCamera);
+  updateCamera();
 
-  // ---------- Data bangunan (dummy) ----------
-  function box(lon, lat, w, h) {
-    return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]];
+  // ---------- Pembuat kontrol layer ----------
+  const ctrl = {};
+  function imageryCtrl(assetId, alpha0) {
+    let layer = null, loading = null, vis = false, alpha = alpha0 ?? 1;
+    const ensure = () => loading || (loading = Cesium.IonImageryProvider.fromAssetId(assetId).then(p => {
+      layer = viewer.imageryLayers.addImageryProvider(p);
+      layer.alpha = alpha; layer.show = vis; return layer;
+    }));
+    return {
+      async show(v) {
+        vis = v;
+        if (!v && !layer) return;
+        try { (await ensure()).show = vis; } catch (e) { console.error(e); toast('Gagal memuat layer dari Cesium ion (cek Asset ID).'); }
+      },
+      alpha(a) { alpha = a; if (layer) layer.alpha = a; },
+    };
   }
-  const dummy = {
+  function geojsonCtrl(url, color) {
+    let ds = null, loading = null, vis = false;
+    return {
+      async show(v) {
+        vis = v;
+        if (!ds && v) {
+          try {
+            loading = loading || Cesium.GeoJsonDataSource.load(url, {
+              stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 3, clampToGround: true,
+            }).then(d => { ds = d; viewer.dataSources.add(d); });
+            await loading;
+          } catch (e) { console.error(e); toast('Gagal memuat ' + url); return; }
+        }
+        if (ds) ds.show = vis;
+      },
+      alpha() {},
+    };
+  }
+
+  // Orthophoto
+  ctrl.ortho = (() => {
+    const base = viewer.imageryLayers.get(0);
+    if (!ORTHO_ASSET_ID) return { show(v) { base.show = v; }, alpha(a) { base.alpha = a; } };
+    return imageryCtrl(ORTHO_ASSET_ID, 1);
+  })();
+
+  // ---------- Bangunan ----------
+  function box(lon, lat, w, h) { return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]]; }
+  const DUMMY = {
     type: 'FeatureCollection',
     features: [
-      ['B001', 'Gedung A (dummy)', 30, 'Perkantoran', 116.6990, -0.9700, 0.0004, 0.0003],
-      ['B002', 'Gedung B (dummy)', 45, 'Perkantoran', 116.7000, -0.9702, 0.0003, 0.0004],
-      ['B003', 'Gedung C (dummy)', 20, 'Fasilitas umum', 116.7008, -0.9698, 0.0005, 0.0003],
-      ['B004', 'Gedung D (dummy)', 60, 'Perkantoran', 116.7015, -0.9704, 0.0003, 0.0003],
-      ['B005', 'Gedung E (dummy)', 15, 'Hunian', 116.6985, -0.9706, 0.0004, 0.0003],
+      ['B001', 'Gedung A (contoh)', 30, 'Perkantoran', 116.7020, -0.9740, 0.0004, 0.0003],
+      ['B002', 'Gedung B (contoh)', 45, 'Perkantoran', 116.7030, -0.9742, 0.0003, 0.0004],
+      ['B003', 'Gedung C (contoh)', 20, 'Fasilitas umum', 116.7038, -0.9738, 0.0005, 0.0003],
+      ['B004', 'Gedung D (contoh)', 60, 'Perkantoran', 116.7045, -0.9744, 0.0003, 0.0003],
+      ['B005', 'Gedung E (contoh)', 15, 'Rumah', 116.7015, -0.9746, 0.0004, 0.0003],
     ].map(([id, nama, tinggi, jenis, lon, lat, w, h]) => ({
-      type: 'Feature',
-      properties: { [FIELD.id]: id, [FIELD.nama]: nama, [FIELD.tinggi]: tinggi, [FIELD.jenis]: jenis },
+      type: 'Feature', properties: { id, nama, tinggi, jenis },
       geometry: { type: 'Polygon', coordinates: box(lon, lat, w, h) },
     })),
   };
 
-  let buildingsDS;
-  const jenisTerpakai = new Set();
-  Cesium.GeoJsonDataSource.load(BUILDINGS_URL || dummy, { clampToGround: false }).then(ds => {
-    buildingsDS = ds;
-    ds.entities.values.forEach(e => {
-      const p = e.properties.getValue(Cesium.JulianDate.now());
-      const tinggi = Number(p[FIELD.tinggi] ?? 10);
-      const jenis = p[FIELD.jenis];
-      jenisTerpakai.add(jenis);
-      const warna = JENIS_COLOR[jenis] || DEFAULT_COLOR;
-      e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
-      e.polygon.extrudedHeight = tinggi;
-      e.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
-      e.polygon.material = Cesium.Color.fromCssColorString(warna).withAlpha(0.85);
-      e.polygon.outline = true;
-      e.polygon.outlineColor = Cesium.Color.WHITE;
-    });
-    viewer.dataSources.add(ds);
-    buildLegend();
-  });
+  const UNIFORM = Cesium.Color.fromCssColorString('#e8dcc4').withAlpha(0.97);
+  const HIGHLIGHT = Cesium.Color.fromCssColorString('#22b8ff');
+  const RAMP = ['#ffe9a8', '#f08a24', '#8c2d19'].map(c => Cesium.Color.fromCssColorString(c));
+  let bldDS = null, bldVisible = true, metas = [], metaByEntity = new Map();
+  let colorMode = 'uniform', minH = 0, maxH = 1, selected = null, measuring = false;
 
-  // ---------- Legenda ----------
-  function buildLegend() {
-    const rows = [...jenisTerpakai].map(j => {
-      const c = JENIS_COLOR[j] || DEFAULT_COLOR;
-      return `<div class="row"><span class="sw" style="background:${c}"></span>${j ?? 'Lainnya'}</div>`;
-    });
-    document.getElementById('legendBody').innerHTML =
-      '<div style="color:#9ab;margin-bottom:4px">Bangunan 3D (LOD1)</div>' +
-      (rows.join('') || '<div>-</div>') +
-      '<div style="color:#9ab;margin-top:8px;font-size:11px">Tinggi bangunan sesuai atribut. Klik bangunan untuk detail.</div>' +
-      pmLegendHTML();
+  function rampColor(t) {
+    t = Math.min(1, Math.max(0, t));
+    const seg = t < 0.5 ? 0 : 1, u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    return Cesium.Color.lerp(RAMP[seg], RAMP[seg + 1], u, new Cesium.Color()).withAlpha(0.97);
   }
+  function colorFor(m) {
+    if (colorMode === 'uniform' || !m.hasHeight) return UNIFORM;
+    return rampColor((m.tinggi - minH) / ((maxH - minH) || 1));
+  }
+  function styleBuildings() {
+    metas.forEach(m => { m.e.polygon.material = m === selected ? HIGHLIGHT : colorFor(m); });
+    $('ramp').style.display = colorMode === 'height' ? 'block' : 'none';
+    $('rampMin').textContent = fmt(minH) + ' m';
+    $('rampMax').textContent = fmt(maxH) + ' m';
+  }
+  $('modeUniform').onclick = () => { colorMode = 'uniform'; $('modeUniform').classList.add('on'); $('modeHeight').classList.remove('on'); styleBuildings(); };
+  $('modeHeight').onclick = () => { colorMode = 'height'; $('modeHeight').classList.add('on'); $('modeUniform').classList.remove('on'); styleBuildings(); };
 
-  // ---------- Klik objek -> atribut ----------
-  const infoBox = document.getElementById('info');
-  const infoTable = document.getElementById('infoTable');
-  viewer.selectedEntityChanged.addEventListener(entity => {
-    const sensorPanel = document.getElementById('sensor');
-    if (entity && entity.id === 'sensor-pm25') {
-      infoBox.style.display = 'none';
-      sensorPanel.style.display = 'block';
-      renderSensorPanel();
-      return;
-    }
-    sensorPanel.style.display = 'none';
-    if (!entity || !entity.properties) { infoBox.style.display = 'none'; return; }
-    const p = entity.properties.getValue(Cesium.JulianDate.now());
-    infoTable.innerHTML = [
-      ['ID', p[FIELD.id]],
-      ['Nama', p[FIELD.nama]],
-      ['Tinggi', p[FIELD.tinggi] + ' m'],
-      ['Jenis', p[FIELD.jenis]],
-    ].map(([k, v]) => `<tr><td>${k}</td><td>${v ?? '-'}</td></tr>`).join('');
-    infoBox.style.display = 'block';
-  });
-  viewer.infoBox.container.style.display = 'none';
-
-  // ---------- Layer control ----------
-  const baseLayer = () => viewer.imageryLayers.get(0);
-  document.getElementById('chkOrtho').onchange = e => { baseLayer().show = e.target.checked; };
-  document.getElementById('sldAlpha').oninput = e => { baseLayer().alpha = Number(e.target.value); };
-  document.getElementById('chkTerrain').onchange = e => {
-    if (e.target.checked) viewer.scene.setTerrain(Cesium.Terrain.fromWorldTerrain());
-    else viewer.scene.terrainProvider = new Cesium.EllipsoidTerrainProvider();
-  };
-  document.getElementById('chkBuildings').onchange = e => { if (buildingsDS) buildingsDS.show = e.target.checked; };
-
-  // ---------- Layer analisis (hillshade, slope, kontur) ----------
-  const analysisBox = document.getElementById('analysisList');
-  ANALYSIS_LAYERS.forEach(item => {
-    const label = document.createElement('label');
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    label.appendChild(chk);
-    label.appendChild(document.createTextNode(' ' + item.name));
-
-    if (!item.assetId) {
-      chk.disabled = true;
-      label.classList.add('disabled');
-      label.appendChild(document.createTextNode(' (menunggu data)'));
-    } else {
-      let layer = null;
-      chk.onchange = async () => {
-        if (chk.checked && !layer) {
-          const provider = await Cesium.IonImageryProvider.fromAssetId(item.assetId);
-          layer = viewer.imageryLayers.addImageryProvider(provider);
-          layer.alpha = 0.7;
-        }
-        if (layer) layer.show = chk.checked;
-      };
-    }
-    analysisBox.appendChild(label);
-  });
-
-  // ---------- Dashboard lingkungan (contoh sederhana, bisa diganti orang 4) ----------
-  async function loadEnv() {
-    const body = document.getElementById('envBody');
+  async function loadBuildings() {
+    let data;
     try {
-      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const [wd, ad] = await Promise.all([w, a]);
-      const c = wd.current, q = ad.current;
-      body.innerHTML = `
-        <div>Suhu: <b>${c.temperature_2m} °C</b></div>
-        <div>Kelembapan: <b>${c.relative_humidity_2m} %</b></div>
-        <div>Angin: <b>${c.wind_speed_10m} km/j</b></div>
-        <div>Hujan: <b>${c.precipitation} mm</b></div>
-        <div>PM2.5: <b>${q.pm2_5} µg/m³</b></div>`;
-      document.getElementById('envTime').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
-      updateSensor(wd, ad);
-    } catch (err) {
-      body.textContent = 'Gagal memuat data API.';
-      console.error(err);
+      const r = await fetch(BUILDINGS_URL);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+    } catch (e) {
+      console.warn('File bangunan tidak terbaca, pakai data contoh:', e);
+      data = DUMMY;
+      toast('File ' + BUILDINGS_URL + ' tidak ditemukan. Menampilkan bangunan contoh.', 6000);
     }
+    try {
+      const ds = await Cesium.GeoJsonDataSource.load(data, { clampToGround: false });
+      const now = Cesium.JulianDate.now(), allPts = [];
+      ds.entities.values.forEach(e => {
+        if (!e.polygon) return;
+        const props = e.properties ? e.properties.getValue(now) : {};
+        const h = toNum(pick(props, FIELD.tinggi));
+        const m = {
+          e, props,
+          id: String(pick(props, FIELD.id) ?? e.id.slice(0, 8)),
+          nama: String(pick(props, FIELD.nama) ?? ''),
+          jenis: pick(props, FIELD.jenis),
+          hasHeight: h !== null, tinggi: h ?? DEFAULT_HEIGHT,
+        };
+        e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
+        e.polygon.extrudedHeight = m.tinggi;
+        e.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
+        e.polygon.perPositionHeight = false;
+        e.polygon.outline = false;
+        metas.push(m); metaByEntity.set(e, m);
+        const hier = e.polygon.hierarchy.getValue(now);
+        for (const p of hier.positions) allPts.push(p);
+      });
+      const hs = metas.filter(m => m.hasHeight).map(m => m.tinggi);
+      if (hs.length) { minH = Math.min(...hs); maxH = Math.max(...hs); }
+      ds.show = bldVisible;
+      viewer.dataSources.add(ds);
+      bldDS = ds;
+      styleBuildings();
+
+      if (allPts.length) {
+        const bs = Cesium.BoundingSphere.fromPoints(allPts);
+        const c = Cesium.Cartographic.fromCartesian(bs.center);
+        CENTER = { lon: Cesium.Math.toDegrees(c.longitude), lat: Cesium.Math.toDegrees(c.latitude) };
+        viewCenter = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 30);
+        viewRange = Math.max(500, bs.radius * 2.4);
+      }
+    } catch (err) { console.error(err); toast('Gagal membaca GeoJSON bangunan.'); }
   }
-  // ---------- Indikator PM2.5 di peta 3D ----------
-  // Batas kategori mengacu ke ISPU PM2.5 (ug/m3). Cek ulang angka ini sebelum masuk laporan.
+  ctrl.buildings = { show(v) { bldVisible = v; if (bldDS) bldDS.show = v; }, alpha() {} };
+
+  // ---------- Panel layer ----------
+  const layerState = {};
+  const ALL_LAYERS = [
+    { key: 'ortho', name: 'Orthophoto', on: true, has: true },
+    { key: 'buildings', name: 'Bangunan 3D (LOD1)', on: true, has: true },
+    ...EXTRA_LAYERS,
+  ];
+  ALL_LAYERS.forEach(L => {
+    if (L.key === 'landcover' && L.assetId) ctrl.landcover = imageryCtrl(L.assetId, L.opacity);
+    else if (['contour', 'slope', 'hillshade'].includes(L.key) && L.assetId) ctrl[L.key] = imageryCtrl(L.assetId, L.opacity);
+    else if (L.key === 'roads' && L.url) ctrl.roads = geojsonCtrl(L.url, L.color);
+    const has = !!ctrl[L.key];
+
+    const row = document.createElement('div');
+    row.className = 'lyr';
+    row.innerHTML = `
+      <label class="chk${has ? '' : ' off'}">
+        <input type="checkbox" ${has ? '' : 'disabled'} ${has && L.on ? 'checked' : ''}>
+        <span class="box"></span>
+        <span class="nm">${L.color ? `<i class="sw" style="background:${L.color}"></i>` : ''}${L.name}${has ? '' : '<span class="wait">menunggu data</span>'}</span>
+      </label>
+      ${L.opacity !== undefined ? `<div class="opac"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="${L.opacity}" ${has ? '' : 'disabled'}><b>${Math.round(L.opacity * 100)}%</b></div>` : ''}
+      ${L.key === 'ortho' ? `<div class="opac"><span>Opacity</span><input type="range" min="0" max="1" step="0.05" value="1"><b>100%</b></div>` : ''}`;
+    $('layerList').appendChild(row);
+
+    const cb = row.querySelector('input[type=checkbox]');
+    const sl = row.querySelector('input[type=range]');
+    const readout = row.querySelector('.opac b');
+    layerState[L.key] = cb;
+    if (!has) return;
+    cb.onchange = () => { ctrl[L.key].show(cb.checked); if (L.key === 'landcover') updateLegend(); };
+    if (sl) sl.oninput = () => { ctrl[L.key].alpha(Number(sl.value)); readout.textContent = Math.round(sl.value * 100) + '%'; };
+    if (L.on) ctrl[L.key].show(true);
+  });
+  function updateLegend() {
+    const on = layerState.landcover && layerState.landcover.checked && !layerState.landcover.disabled;
+    $('legendBox').style.display = on ? 'block' : 'none';
+    $('legendBody').innerHTML = LANDCOVER_LEGEND.map(([n, c]) => `<div class="lg"><i style="background:${c}"></i>${n}</div>`).join('');
+  }
+  $('btnSide').onclick = () => {
+    const s = $('sidebar');
+    if (window.innerWidth <= 960) s.classList.toggle('open'); else s.classList.toggle('hidden');
+  };
+
+  // ---------- Lokasi ----------
+  function buildPlaces() {
+    const list = $('placeList');
+    const add = (name, fn) => { const b = document.createElement('button'); b.className = 'pill'; b.textContent = name; b.onclick = fn; list.appendChild(b); };
+    add('Seluruh kawasan', flyOverview);
+    PLACES.forEach(p => add(p.name, () => flyTo(p)));
+  }
+
+  // ---------- Pilih bangunan + info ----------
+  function select(m) {
+    const prev = selected; selected = m || null;
+    if (prev && prev.e.polygon) prev.e.polygon.material = colorFor(prev);
+    if (selected) selected.e.polygon.material = HIGHLIGHT;
+    showInfo(selected);
+  }
+  function showInfo(m) {
+    const panel = $('info');
+    if (!m) { panel.style.display = 'none'; return; }
+    const now = Cesium.JulianDate.now();
+    const hier = m.e.polygon.hierarchy.getValue(now);
+    const c = Cesium.Cartographic.fromCartesian(Cesium.BoundingSphere.fromPoints(hier.positions).center);
+    $('infoTag').textContent = m.jenis ?? 'Bangunan';
+    $('infoName').textContent = m.nama || 'Bangunan ' + m.id;
+    $('infoH').textContent = m.hasHeight ? fmt(m.tinggi) + ' m' : '-';
+    $('infoId').textContent = m.id;
+    $('infoCoord').textContent = `${Cesium.Math.toDegrees(c.latitude).toFixed(5)}°, ${Cesium.Math.toDegrees(c.longitude).toFixed(5)}°`;
+    const rows = Object.entries(m.props).map(([k, v]) => `<tr><td>${k}</td><td>${v === null || v === undefined || v === '' ? '-' : v}</td></tr>`).join('');
+    $('infoAttrs').innerHTML = '<caption>Semua atribut</caption>' + rows;
+    panel.style.display = 'block';
+  }
+  viewer.selectedEntityChanged.addEventListener(e => {
+    if (measuring) return;
+    select(e ? metaByEntity.get(e) : null);
+  });
+  $('btnClose').onclick = () => { viewer.selectedEntity = undefined; select(null); };
+
+  // ---------- Pencarian ----------
+  const q = $('q'), results = $('results');
+  q.addEventListener('input', () => {
+    const s = q.value.trim().toLowerCase();
+    if (!s) { results.style.display = 'none'; return; }
+    const hits = metas.filter(m => m.id.toLowerCase().includes(s) || m.nama.toLowerCase().includes(s)).slice(0, 8);
+    results.innerHTML = hits.length
+      ? hits.map(m => `<div data-i="${metas.indexOf(m)}">${m.nama || 'Bangunan ' + m.id}<small>ID ${m.id}</small></div>`).join('')
+      : '<div style="color:#6b786f;cursor:default">Tidak ada hasil</div>';
+    results.style.display = 'block';
+  });
+  results.addEventListener('click', ev => {
+    const d = ev.target.closest('div[data-i]');
+    if (!d) return;
+    const m = metas[Number(d.dataset.i)];
+    results.style.display = 'none';
+    q.value = m.nama || m.id;
+    select(m);
+    viewer.flyTo(m.e, { duration: 1.8, offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-40), 250) });
+  });
+  document.addEventListener('click', ev => { if (!$('search').contains(ev.target)) results.style.display = 'none'; });
+
+  // ---------- Pengukuran jarak ----------
+  const mEntities = []; let mPoints = [];
+  const mHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  const clearMeasure = () => { mEntities.splice(0).forEach(e => viewer.entities.remove(e)); mPoints = []; };
+  const fmtDist = m => (m >= 1000 ? fmt(m / 1000, 2) + ' km' : fmt(m, 1) + ' m');
+  function pickPoint(pos) {
+    let p = viewer.scene.pickPositionSupported ? viewer.scene.pickPosition(pos) : undefined;
+    if (!Cesium.defined(p)) p = viewer.camera.pickEllipsoid(pos, viewer.scene.globe.ellipsoid);
+    return p;
+  }
+  mHandler.setInputAction(click => {
+    if (!measuring) return;
+    const p = pickPoint(click.position);
+    if (!p) return;
+    mPoints.push(p);
+    mEntities.push(viewer.entities.add({ position: p, point: { pixelSize: 9, color: Cesium.Color.fromCssColorString('#ffd24a'), outlineColor: Cesium.Color.BLACK, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY } }));
+    if (mPoints.length === 1) {
+      mEntities.push(viewer.entities.add({ polyline: { positions: new Cesium.CallbackProperty(() => mPoints, false), width: 3, material: Cesium.Color.fromCssColorString('#ffd24a'), depthFailMaterial: Cesium.Color.fromCssColorString('#ffd24a') } }));
+      toast('Klik titik berikutnya', 3000);
+    } else {
+      let d = 0; for (let i = 1; i < mPoints.length; i++) d += Cesium.Cartesian3.distance(mPoints[i - 1], mPoints[i]);
+      toast('Jarak total: ' + fmtDist(d) + ' (klik kanan untuk mengulang)', 60000);
+    }
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  mHandler.setInputAction(() => { if (measuring) { clearMeasure(); toast('Klik titik awal', 3000); } }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+  $('btnMeasure').onclick = () => {
+    measuring = !measuring;
+    $('btnMeasure').classList.toggle('on', measuring);
+    clearMeasure();
+    if (measuring) { select(null); toast('Mode ukur: klik titik-titik di peta. Klik kanan untuk mengulang.', 5000); }
+    else $('toast').style.display = 'none';
+  };
+
+  // ---------- Monitoring: Open-Meteo ----------
+  // Kategori PM2.5 mengacu ke ISPU (ug/m3). Cek ulang angka sebelum masuk laporan.
   const PM25_LEVELS = [
-    { max: 15.5,     label: 'Baik',               color: '#2ecc71' },
-    { max: 55.4,     label: 'Sedang',             color: '#f1c40f' },
-    { max: 150.4,    label: 'Tidak sehat',        color: '#e67e22' },
-    { max: 250.4,    label: 'Sangat tidak sehat', color: '#e74c3c' },
-    { max: Infinity, label: 'Berbahaya',          color: '#8e44ad' },
+    { max: 15.5,     label: 'Baik',               color: '#2e9e5b', status: 'Kondisi normal' },
+    { max: 55.4,     label: 'Sedang',             color: '#d4a017', status: 'Perlu perhatian' },
+    { max: 150.4,    label: 'Tidak sehat',        color: '#e67e22', status: 'Tidak sehat' },
+    { max: 250.4,    label: 'Sangat tidak sehat', color: '#d64545', status: 'Sangat tidak sehat' },
+    { max: Infinity, label: 'Berbahaya',          color: '#8e44ad', status: 'Berbahaya' },
   ];
   const pmLevel = v => PM25_LEVELS.find(l => v <= l.max);
+  let series = { pm: null, temp: null }, chartKey = 'pm', envEntity = null;
 
-  function pmLegendHTML() {
-    const rows = PM25_LEVELS.map((l, i) => {
-      const lo = i === 0 ? 0 : PM25_LEVELS[i - 1].max;
-      const range = l.max === Infinity ? `> ${lo}` : `${i === 0 ? '0' : '> ' + lo} - ${l.max}`;
-      return `<div class="row"><span class="sw" style="background:${l.color}"></span>${l.label} <span style="color:#9ab;font-size:11px">${range}</span></div>`;
-    }).join('');
-    return '<div style="color:#9ab;margin:10px 0 4px">Indikator PM2.5 (µg/m³)</div>' + rows;
-  }
-
-  let sensorEntity = null;
-  let sensorData = null;
-
-  // Ambil 24 jam terakhir sampai jam sekarang dari data hourly
   function last24(d, key) {
     const times = d.hourly.time, vals = d.hourly[key];
     const nowKey = d.current.time.slice(0, 13);
@@ -337,115 +612,111 @@
     return { t: times.slice(start, idx + 1), v: vals.slice(start, idx + 1) };
   }
 
-  function updateSensor(wd, ad) {
-    const pm = ad.current.pm2_5;
-    const lvl = pmLevel(pm);
-    sensorData = {
-      pm, lvl,
-      temp: wd.current.temperature_2m,
-      hum: wd.current.relative_humidity_2m,
-      wind: wd.current.wind_speed_10m,
-      rain: wd.current.precipitation,
-      pmSeries: last24(ad, 'pm2_5'),
-      tempSeries: last24(wd, 'temperature_2m'),
-    };
-    const color = Cesium.Color.fromCssColorString(lvl.color);
-    const text = `PM2.5: ${pm} (${lvl.label})`;
+  function drawChart() {
+    const canvas = $('chart'), W0 = canvas.clientWidth, H0 = canvas.clientHeight;
+    if (!W0) return; // sedang tersembunyi
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W0 * dpr; canvas.height = H0 * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const W = W0, H = H0, s = series[chartKey];
+    ctx.font = '12px system-ui, sans-serif';
+    const pts = s ? s.v.map((val, i) => ({ val, i })).filter(p => p.val != null) : [];
+    if (pts.length < 2) { ctx.fillStyle = '#6b786f'; ctx.fillText('Data belum tersedia', 12, 24); return; }
+    const color = chartKey === 'pm' ? pmLevel(pts[pts.length - 1].val).color : '#1f6f9e';
+    const unit = chartKey === 'pm' ? 'µg/m³' : '°C';
+    const vals = pts.map(p => p.val), min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
+    const L = 46, R = 12, T = 12, B = 24, n = s.v.length - 1 || 1;
+    const X = i => L + (i / n) * (W - L - R), Y = v => T + (1 - (v - min) / range) * (H - T - B);
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+    [0, .5, 1].forEach(f => { const y = T + f * (H - T - B); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); });
+    ctx.fillStyle = '#8fa399'; ctx.textAlign = 'right';
+    ctx.fillText(max.toFixed(1), L - 6, T + 4); ctx.fillText(min.toFixed(1), L - 6, H - B + 4);
+    ctx.textAlign = 'left'; ctx.fillText(unit, 4, 12);
+    ctx.fillText(s.t[0].slice(11, 16), L, H - 6);
+    ctx.textAlign = 'right'; ctx.fillText(s.t[s.t.length - 1].slice(11, 16), W - R, H - 6);
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(X(p.i), Y(p.val)))); ctx.stroke();
+    const last = pts[pts.length - 1];
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X(last.i), Y(last.val), 4, 0, Math.PI * 2); ctx.fill();
+  }
+  $('btnChart').onclick = () => {
+    const box = $('chartBox'), open = box.style.display !== 'block';
+    box.style.display = open ? 'block' : 'none';
+    $('btnChart').textContent = open ? 'Grafik 24 jam ▴' : 'Grafik 24 jam ▾';
+    if (open) drawChart();
+  };
+  $('tabPm').onclick = () => { chartKey = 'pm'; $('tabPm').classList.add('on'); $('tabTemp').classList.remove('on'); drawChart(); };
+  $('tabTemp').onclick = () => { chartKey = 'temp'; $('tabTemp').classList.add('on'); $('tabPm').classList.remove('on'); drawChart(); };
+  window.addEventListener('resize', drawChart);
 
-    if (!sensorEntity) {
-      sensorEntity = viewer.entities.add({
-        id: 'sensor-pm25',
-        name: 'Sensor lingkungan',
-        position: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 120),
-        point: {
-          pixelSize: 26,
-          color,
-          outlineColor: Cesium.Color.WHITE,
-          outlineWidth: 3,
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
+  function updateEnvMarker(temp, pm, lvl) {
+    const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
+    const color = Cesium.Color.fromCssColorString(lvl.color);
+    if (!envEntity) {
+      envEntity = viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110),
+        point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
         label: {
-          text,
-          font: 'bold 14px sans-serif',
-          fillColor: Cesium.Color.WHITE,
-          showBackground: true,
-          backgroundColor: Cesium.Color.fromCssColorString('#141820').withAlpha(0.85),
-          pixelOffset: new Cesium.Cartesian2(0, -32),
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.fromCssColorString(''#e6efe9''),
+          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#111816').withAlpha(0.95),
+          backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
     } else {
-      sensorEntity.point.color = color;
-      sensorEntity.label.text = text;
+      envEntity.position = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
+      envEntity.point.outlineColor = color; envEntity.label.text = text;
     }
-
-    // Kalau panel sedang terbuka, segarkan isinya
-    if (document.getElementById('sensor').style.display === 'block') renderSensorPanel();
   }
 
-  function drawChart(canvas, series, color, unit) {
-    const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.font = '18px sans-serif';
-    const pts = series.v.map((val, i) => ({ val, i })).filter(p => p.val != null);
-    if (pts.length < 2) {
-      ctx.fillStyle = '#9ab';
-      ctx.fillText('Data belum tersedia', 10, 30);
-      return;
-    }
-    const vals = pts.map(p => p.val);
-    const min = Math.min(...vals), max = Math.max(...vals);
-    const range = (max - min) || 1;
-    const left = 70, right = 10, top = 14, bottom = 34;
-    const n = series.v.length - 1 || 1;
-    const X = i => left + (i / n) * (W - left - right);
-    const Y = val => top + (1 - (val - min) / range) * (H - top - bottom);
-
-    // sumbu dan label min/maks
-    ctx.strokeStyle = '#445';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, H - bottom); ctx.lineTo(W - right, H - bottom); ctx.stroke();
-    ctx.fillStyle = '#9ab';
-    ctx.textAlign = 'right';
-    ctx.fillText(max.toFixed(1), left - 6, top + 10);
-    ctx.fillText(min.toFixed(1), left - 6, H - bottom);
-    ctx.textAlign = 'left';
-    ctx.fillText(unit, 4, H / 2);
-
-    // label jam (awal dan akhir)
-    const hh = t => t.slice(11, 16);
-    ctx.fillText(hh(series.t[0]), left, H - 8);
-    ctx.textAlign = 'right';
-    ctx.fillText(hh(series.t[series.t.length - 1]), W - right, H - 8);
-    ctx.textAlign = 'left';
-
-    // garis data
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(X(p.i), Y(p.val))));
-    ctx.stroke();
+  async function loadEnv() {
+    try {
+      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const [wd, ad] = await Promise.all([w, a]);
+      const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
+      $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
+      $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
+      $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
+      $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
+      $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
+      $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
+      $('sPmBox').style.borderLeftColor = lvl.color;
+      series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
+      drawChart();
+      updateEnvMarker(c.temperature_2m, pm, lvl);
+      $('updated').textContent = 'Open-Meteo · ' + new Date().toLocaleTimeString('id-ID');
+    } catch (err) { console.error(err); $('updated').textContent = 'Gagal memuat Open-Meteo'; }
   }
 
-  function renderSensorPanel() {
-    if (!sensorData) {
-      document.getElementById('sensorNow').textContent = 'Memuat data...';
-      return;
-    }
-    const d = sensorData;
-    document.getElementById('sensorNow').innerHTML = `
-      <div>PM2.5: <b>${d.pm} µg/m³</b> <span class="badge" style="background:${d.lvl.color}">${d.lvl.label}</span></div>
-      <div>Suhu: <b>${d.temp} °C</b> &nbsp; Kelembapan: <b>${d.hum} %</b></div>
-      <div>Angin: <b>${d.wind} km/j</b> &nbsp; Hujan: <b>${d.rain} mm</b></div>`;
-    drawChart(document.getElementById('cvPm'), d.pmSeries, d.lvl.color, 'µg/m³');
-    drawChart(document.getElementById('cvTemp'), d.tempSeries, '#4aa3ff', '°C');
+  // ---------- Monitoring: TomTom ----------
+  async function loadTraffic() {
+    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)'; return; }
+    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ lat: CENTER.lat, lon: CENTER.lon }];
+    try {
+      const rows = await Promise.all(pts.map(p =>
+        fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`)
+          .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); }).then(j => j.flowSegmentData)));
+      const avg = k => rows.reduce((s, r) => s + r[k], 0) / rows.length;
+      const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
+      const st = ratio >= 0.8 ? ['Lancar', '#2e9e5b'] : ratio >= 0.5 ? ['Padat', '#d4a017'] : ['Macet', '#d64545'];
+      $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
+      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`; $('sTrLbl').style.color = st[1];
+      $('sTrBox').style.borderLeftColor = st[1];
+    } catch (err) { console.error(err); $('sTrLbl').textContent = 'gagal memuat TomTom'; }
   }
 
-  loadEnv();
-  setInterval(loadEnv, 10 * 60 * 1000);
+  // ---------- Mulai ----------
+  (async function init() {
+    buildPlaces();
+    await loadBuildings();
+    flyOverview();
+    updateLegend();
+    loadEnv(); loadTraffic();
+    setInterval(loadEnv, 10 * 60 * 1000);
+    setInterval(loadTraffic, 5 * 60 * 1000);
+  })();
 </script>
 </body>
 </html>
