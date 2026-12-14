@@ -125,13 +125,14 @@
 
     /* ---------- Dock lingkungan ---------- */
     #dock { left: calc(var(--side) + 32px); right: 76px; bottom: 16px; padding: 12px 14px; }
-    #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
     #dock .head b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
     .live { width: 9px; height: 9px; border-radius: 50%; background: #e5534b; animation: pulse 1.8s infinite; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(229,83,75,.6); } 70% { box-shadow: 0 0 0 9px rgba(229,83,75,0); } 100% { box-shadow: 0 0 0 0 rgba(229,83,75,0); } }
     #dock .head .sp { flex: 1; }
     #updated, #cam { font-size: 11px; color: var(--muted); }
-    #btnChart { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 11px; font-size: 12px; }
+    #btnChart, .sensor-pill { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 11px; }
+    .sensor-pill.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
     #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
     .stat { background: var(--soft); border-radius: 10px; padding: 9px 12px; border-left: 4px solid transparent; }
     .stat small { display: block; color: var(--muted); font-size: 11px; }
@@ -207,7 +208,6 @@
     <div class="facts">
       <div><b id="infoH">-</b><small>Tinggi bangunan</small></div>
       <div><b id="infoId">-</b><small>ID objek</small></div>
-      <!-- [TAMBAHAN] Menampilkan informasi elev_dasar & total elevasi atap dari atribut GeoJSON kalian -->
       <div><b id="infoElev">-</b><small>Elevasi dasar (DTM)</small></div>
       <div><b id="infoTop">-</b><small>Elevasi atap</small></div>
     </div>
@@ -219,6 +219,8 @@
     <div class="head">
       <span class="live"></span><b>Kondisi kawasan</b>
       <span id="updated"></span>
+      <!-- [TAMBAHAN] Tombol pilih 4 titik sensor Open-Meteo -->
+      <div id="sensorTabs" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
       <span class="sp"></span>
       <button id="btnChart">Grafik 24 jam ▾</button>
     </div>
@@ -245,25 +247,19 @@
   // =====================================================================
   Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IndWdF9UbVp5bDdlZGdBMXciLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5NzE2NTY3Mn0.s5muWjDWSTCTkWA1_M7ZlsgVesIGBpIScs-PHH_LOMQ';
 
-  // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
   const ORTHO_ASSET_ID =  6255378;
-  // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
   const TERRAIN_ASSET_ID = 6255428;
-
-  // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder utama repo (sejajar dengan index.html).
   const BUILDINGS_URL = 'bangunan.geojson';
 
-  // Nama kolom atribut (sesuai dengan atribut di GeoJSON kalian: fid, name, tinggi, elev_dasar, building, amenity)
   const FIELD = {
     id:      ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
     nama:    ['nama', 'name', 'nama_bangunan', 'bangunan'],
     tinggi:  ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
-    elevasi: ['elev_dasar', 'elevasi', 'z', 'base', 'elevation'], // [TAMBAHAN] baca kolom elev_dasar
+    elevasi: ['elev_dasar', 'elevasi', 'z', 'base', 'elevation'],
     jenis:   ['building', 'amenity', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
   };
-  const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
+  const DEFAULT_HEIGHT = 8;
 
-  // Layer analisis dari orang 1 (opsional).
   const EXTRA_LAYERS = [
     { key: 'contour',   name: 'Kontur',         ionGeojson: 6255424, color: '#ff9f43' },
     { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
@@ -274,7 +270,6 @@
     ['Lahan terbuka', '#f0c040'], ['Lahan terbangun', '#e5534b'],
   ];
 
-  // [TAMBAHAN] Shortcut lokasi bangunan ikonik dari GeoJSON kalian agar mudah dicek tim
   const PLACES = [
     { name: 'Istana Negara', lon: 116.7092, lat: -0.9743, range: 450 },
     { name: 'Istana Garuda', lon: 116.7093, lat: -0.9721, range: 450 },
@@ -282,9 +277,25 @@
     { name: 'Masjid Negara', lon: 116.7003, lat: -0.9853, range: 500 },
   ];
 
-  // TomTom Traffic (developer.tomtom.com).
+  // [TAMBAHAN] 4 Titik Sensor Open-Meteo API yang berbeda koordinat di KIPP IKN
+  const ENV_SENSORS = [
+    { id: 'S1', name: 'Sensor 1 · Istana Negara', lon: 116.7092, lat: -0.9743 },
+    { id: 'S2', name: 'Sensor 2 · Kemenko 1',     lon: 116.7042, lat: -0.9781 },
+    { id: 'S3', name: 'Sensor 3 · Hunian ASN',    lon: 116.6958, lat: -0.9795 },
+    { id: 'S4', name: 'Sensor 4 · Masjid Negara', lon: 116.7003, lat: -0.9853 },
+  ];
+
+  // [TAMBAHAN] TomTom Traffic API — Tempel API Key gratis dari developer.tomtom.com di sini
+  // Contoh: const TOMTOM_KEY = 'AbCdEfGhIjKlMnOpQrStUvWxYz123456';
   const TOMTOM_KEY = null;
-  const TRAFFIC_POINTS = [];
+
+  // 4 Titik pantau ruas jalan utama KIPP IKN untuk TomTom Traffic Flow API
+  const TRAFFIC_POINTS = [
+    { name: 'Sumbu Kebangsaan Barat', lat: -0.9765, lon: 116.7038 },
+    { name: 'Sumbu Kebangsaan Timur', lat: -0.9772, lon: 116.7085 },
+    { name: 'Jl. Lingkar Sepaku',     lat: -0.9830, lon: 116.7015 },
+    { name: 'Akses Istana & Kemenko', lat: -0.9748, lon: 116.7072 },
+  ];
   // =====================================================================
 
   const $ = id => document.getElementById(id);
@@ -507,7 +518,7 @@
         if (!e.polygon) return;
         const props = e.properties ? e.properties.getValue(now) : {};
         const h = toNum(pick(props, FIELD.tinggi));
-        const elev = toNum(pick(props, FIELD.elevasi)); // [TAMBAHAN] ambil nilai elev_dasar
+        const elev = toNum(pick(props, FIELD.elevasi));
 
         const m = {
           e, props,
@@ -520,7 +531,6 @@
           elevDasar: elev,
         };
 
-        // [PERBAIKAN] Pastikan poligon tidak tenggelam di bawah DTM dan menempel ke permukaan terrain
         e.polygon.perPositionHeight = false;
         e.polygon.classificationType = undefined;
         e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
@@ -620,7 +630,7 @@
     PLACES.forEach(p => add(p.name, () => flyTo(p)));
   }
 
-  // ---------- Pilih bangunan + info ----------
+  // ---------- Pilih bangunan / sensor + info ----------
   function select(m) {
     const prev = selected; selected = m || null;
     if (prev && prev.e.polygon) prev.e.polygon.material = colorFor(prev);
@@ -637,7 +647,6 @@
     $('infoName').textContent = m.nama || 'Bangunan ' + m.id;
     $('infoH').textContent = m.hasHeight ? fmt(m.tinggi) + ' m' : '-';
     $('infoId').textContent = m.id;
-    // [TAMBAHAN] Tampilkan elevasi dasar & elevasi atap absolut
     $('infoElev').textContent = m.hasElev ? fmt(m.elevDasar) + ' mdpl' : '-';
     $('infoTop').textContent = (m.hasElev && m.hasHeight) ? fmt(m.elevDasar + m.tinggi) + ' mdpl' : '-';
 
@@ -648,6 +657,13 @@
   }
   viewer.selectedEntityChanged.addEventListener(e => {
     if (measuring) return;
+    // Cek apakah yang diklik adalah salah satu dari 4 pin sensor Open-Meteo
+    if (e && sensorByEntity.has(e)) {
+      const idx = sensorByEntity.get(e);
+      activateSensor(idx, false);
+      select(null);
+      return;
+    }
     select(e ? metaByEntity.get(e) : null);
   });
   $('btnClose').onclick = () => { viewer.selectedEntity = undefined; select(null); };
@@ -707,7 +723,7 @@
     else $('toast').style.display = 'none';
   };
 
-  // ---------- Monitoring: Open-Meteo ----------
+  // ---------- Monitoring: 4 Titik Sensor Open-Meteo ----------
   const PM25_LEVELS = [
     { max: 15.5,     label: 'Baik',               color: '#2ecc71', status: 'Kondisi normal' },
     { max: 55.4,     label: 'Sedang',             color: '#f1c40f', status: 'Perlu perhatian' },
@@ -716,7 +732,11 @@
     { max: Infinity, label: 'Berbahaya',          color: '#b56bdc', status: 'Berbahaya' },
   ];
   const pmLevel = v => PM25_LEVELS.find(l => v <= l.max);
-  let series = { pm: null, temp: null }, chartKey = 'pm', envEntity = null;
+  let series = { pm: null, temp: null }, chartKey = 'pm';
+  let sensorData = []; // menyimpan hasil fetch 4 sensor
+  let activeSensorIdx = 0;
+  const sensorEntities = [];
+  const sensorByEntity = new Map();
 
   function last24(d, key) {
     const times = d.hourly.time, vals = d.hourly[key];
@@ -765,71 +785,135 @@
   $('tabTemp').onclick = () => { chartKey = 'temp'; $('tabTemp').classList.add('on'); $('tabPm').classList.remove('on'); drawChart(); };
   window.addEventListener('resize', drawChart);
 
-  function updateEnvMarker(temp, pm, lvl) {
-    const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
+  function buildSensorTabs() {
+    const box = $('sensorTabs');
+    box.innerHTML = '';
+    ENV_SENSORS.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.className = 'sensor-pill' + (i === activeSensorIdx ? ' on' : '');
+      b.textContent = s.id;
+      b.title = s.name;
+      b.onclick = () => activateSensor(i, true);
+      box.appendChild(b);
+    });
+  }
+
+  function updateSensorMarker(idx, sCfg, temp, pm, lvl) {
+    const text = `[${sCfg.id}] ${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
     const color = Cesium.Color.fromCssColorString(lvl.color);
-    const pos = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
-    if (!envEntity) {
-      envEntity = viewer.entities.add({
+    const pos = Cesium.Cartesian3.fromDegrees(sCfg.lon, sCfg.lat, 85);
+    if (!sensorEntities[idx]) {
+      const ent = viewer.entities.add({
         position: pos,
-        point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        point: {
+          pixelSize: idx === activeSensorIdx ? 16 : 12,
+          color: Cesium.Color.WHITE,
+          outlineColor: color,
+          outlineWidth: 5,
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY
+        },
         label: {
-          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
-          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
-          backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          text,
+          font: 'bold 12px system-ui, sans-serif',
+          fillColor: Cesium.Color.WHITE,
+          showBackground: true,
+          backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.88),
+          backgroundPadding: new Cesium.Cartesian2(10, 6),
+          pixelOffset: new Cesium.Cartesian2(0, -32),
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          scaleByDistance: new Cesium.NearFarScalar(300, 1.0, 4500, 0.55),
         },
       });
+      sensorEntities[idx] = ent;
+      sensorByEntity.set(ent, idx);
     } else {
-      envEntity.position = pos;
-      envEntity.point.outlineColor = color; envEntity.label.text = text;
+      sensorEntities[idx].position = pos;
+      sensorEntities[idx].point.outlineColor = color;
+      sensorEntities[idx].point.pixelSize = idx === activeSensorIdx ? 16 : 12;
+      sensorEntities[idx].label.text = text;
+    }
+  }
+
+  function activateSensor(idx, fly = false) {
+    activeSensorIdx = idx;
+    document.querySelectorAll('#sensorTabs .sensor-pill').forEach((el, i) => el.classList.toggle('on', i === idx));
+    sensorEntities.forEach((ent, i) => { if (ent) ent.point.pixelSize = i === idx ? 16 : 12; });
+
+    const item = sensorData[idx];
+    if (!item) return;
+    const { cfg, c, pm, lvl, wd, ad } = item;
+    $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
+    $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
+    $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
+    $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
+    $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
+    $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
+    $('sPmBox').style.borderLeftColor = lvl.color;
+    series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
+    drawChart();
+    $('updated').textContent = `${cfg.name} · Open-Meteo ${new Date().toLocaleTimeString('id-ID')}`;
+
+    if (fly) {
+      flyTo({ lon: cfg.lon, lat: cfg.lat, range: 650 });
     }
   }
 
   async function loadEnv() {
     try {
-      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const [wd, ad] = await Promise.all([w, a]);
-      const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
-      $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
-      $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
-      $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
-      $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
-      $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
-      $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
-      $('sPmBox').style.borderLeftColor = lvl.color;
-      series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
-      drawChart();
-      updateEnvMarker(c.temperature_2m, pm, lvl);
-      $('updated').textContent = 'Open-Meteo · ' + new Date().toLocaleTimeString('id-ID');
-    } catch (err) { console.error(err); $('updated').textContent = 'Gagal memuat Open-Meteo'; }
+      const results = await Promise.all(ENV_SENSORS.map(async (cfg, idx) => {
+        const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+        const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${cfg.lat}&longitude=${cfg.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+        const [wd, ad] = await Promise.all([w, a]);
+        const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
+        updateSensorMarker(idx, cfg, c.temperature_2m, pm, lvl);
+        return { cfg, c, pm, lvl, wd, ad };
+      }));
+      sensorData = results;
+      activateSensor(activeSensorIdx, false);
+    } catch (err) {
+      console.error(err);
+      $('updated').textContent = 'Gagal memuat Open-Meteo';
+    }
   }
 
-  // ---------- Monitoring: TomTom ----------
+  // ---------- Monitoring: TomTom Traffic ----------
   async function loadTraffic() {
-    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)'; return; }
+    if (!TOMTOM_KEY) {
+      $('sTr').textContent = '-';
+      $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)';
+      return;
+    }
     const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ lat: CENTER.lat, lon: CENTER.lon }];
     try {
       const rows = await Promise.all(pts.map(p =>
         fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`)
-          .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); }).then(j => j.flowSegmentData)));
+          .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); })
+          .then(j => j.flowSegmentData)
+      ));
       const avg = k => rows.reduce((s, r) => s + r[k], 0) / rows.length;
       const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
       const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.5 ? ['Padat', '#f1c40f'] : ['Macet', '#e74c3c'];
       $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
-      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`; $('sTrLbl').style.color = st[1];
+      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`;
+      $('sTrLbl').style.color = st[1];
       $('sTrBox').style.borderLeftColor = st[1];
-    } catch (err) { console.error(err); $('sTrLbl').textContent = 'gagal memuat TomTom'; }
+    } catch (err) {
+      console.error(err);
+      $('sTrLbl').textContent = 'gagal memuat TomTom';
+    }
   }
 
   // ---------- Mulai ----------
   (async function init() {
     buildPlaces();
+    buildSensorTabs();
     await loadBuildings();
     flyOverview();
     updateLegend();
-    loadEnv(); loadTraffic();
+    loadEnv();
+    loadTraffic();
     setInterval(loadEnv, 10 * 60 * 1000);
     setInterval(loadTraffic, 5 * 60 * 1000);
   })();
