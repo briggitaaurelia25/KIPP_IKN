@@ -729,4 +729,136 @@
     ctx.fillText(s.t[0].slice(11, 16), L, H - 6);
     ctx.textAlign = 'right'; ctx.fillText(s.t[s.t.length - 1].slice(11, 16), W - R, H - 6);
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(
+    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(X(p.i), Y(p.val)))); ctx.stroke();
+    const last = pts[pts.length - 1];
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X(last.i), Y(last.val), 4, 0, Math.PI * 2); ctx.fill();
+  }
+  $('btnChart').onclick = () => {
+    const boxEl = $('chartBox'), open = boxEl.style.display !== 'block';
+    boxEl.style.display = open ? 'block' : 'none';
+    $('btnChart').textContent = open ? 'Grafik 24 jam ▴' : 'Grafik 24 jam ▾';
+    if (open) drawChart();
+  };
+  $('tabPm').onclick = () => { chartKey = 'pm'; $('tabPm').classList.add('on'); $('tabTemp').classList.remove('on'); drawChart(); };
+  $('tabTemp').onclick = () => { chartKey = 'temp'; $('tabTemp').classList.add('on'); $('tabPm').classList.remove('on'); drawChart(); };
+  window.addEventListener('resize', drawChart);
+
+  function updateEnvMarker(temp, pm, lvl) {
+    const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
+    const color = Cesium.Color.fromCssColorString(lvl.color);
+    const pos = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
+    if (!envEntity) {
+      envEntity = viewer.entities.add({
+        position: pos,
+        point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        label: {
+          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
+          backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    } else {
+      envEntity.position = pos;
+      envEntity.point.outlineColor = color; envEntity.label.text = text;
+    }
+  }
+
+  async function loadEnv() {
+    try {
+      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const [wd, ad] = await Promise.all([w, a]);
+      const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
+      $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
+      $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
+      $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
+      $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
+      $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
+      $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
+      $('sPmBox').style.borderLeftColor = lvl.color;
+      series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
+      drawChart();
+      updateEnvMarker(c.temperature_2m, pm, lvl);
+      $('updated').textContent = 'Open-Meteo & USGS · ' + new Date().toLocaleTimeString('id-ID');
+    } catch (err) { console.error(err); $('updated').textContent = 'Gagal memuat Open-Meteo'; }
+  }
+
+  // ---------- Monitoring: USGS Earthquake API (Sumber API Kedua) ----------
+  let eqEntity = null;
+  async function loadSeismic() {
+    try {
+      const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${CENTER.lat}&longitude=${CENTER.lon}&maxradiuskm=${SEISMIC_RADIUS_KM}&limit=1&orderby=time`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('USGS ' + res.status);
+      const data = await res.json();
+
+      if (!data.features || !data.features.length) {
+        $('sEq').innerHTML = `Aman`;
+        $('sEqLbl').textContent = `0 gempa (radius ${SEISMIC_RADIUS_KM} km)`;
+        $('sEqLbl').style.color = '#2ecc71';
+        $('sEqBox').style.borderLeftColor = '#2ecc71';
+        return;
+      }
+
+      const f = data.features[0];
+      const mag = f.properties.mag;
+      const place = f.properties.place || 'Sekitar Kalimantan';
+      const [eqLon, eqLat] = f.geometry.coordinates;
+      const distKm = Cesium.Cartesian3.distance(
+        Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat),
+        Cesium.Cartesian3.fromDegrees(eqLon, eqLat)
+      ) / 1000;
+
+      const isAlert = mag >= 5.0 && distKm <= 500;
+      const colorHex = isAlert ? '#e74c3c' : mag >= 4.0 ? '#f1c40f' : '#2ecc71';
+      const statusTxt = isAlert ? 'Waspada' : 'Aman';
+
+      $('sEq').innerHTML = `M ${fmt(mag, 1)}`;
+      $('sEqLbl').textContent = `${statusTxt} · ${fmt(distKm, 0)} km dari IKN`;
+      $('sEqLbl').style.color = colorHex;
+      $('sEqBox').style.borderLeftColor = colorHex;
+
+      const cColor = Cesium.Color.fromCssColorString(colorHex);
+      const eqPos = Cesium.Cartesian3.fromDegrees(eqLon, eqLat, 150);
+      if (!eqEntity) {
+        eqEntity = viewer.entities.add({
+          position: eqPos,
+          point: {
+            pixelSize: 14, color: cColor, outlineColor: Cesium.Color.WHITE, outlineWidth: 3,
+            heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY
+          },
+          label: {
+            text: `Gempa M ${fmt(mag, 1)}\n${place}`,
+            font: 'bold 13px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+            showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
+            backgroundPadding: new Cesium.Cartesian2(10, 6), pixelOffset: new Cesium.Cartesian2(0, -32),
+            heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY
+          }
+        });
+      } else {
+        eqEntity.position = eqPos;
+        eqEntity.point.color = cColor;
+        eqEntity.label.text = `Gempa M ${fmt(mag, 1)}\n${place}`;
+      }
+    } catch (err) {
+      console.error(err);
+      $('sEqLbl').textContent = 'gagal memuat USGS';
+    }
+  }
+
+  // ---------- Mulai ----------
+  (async function init() {
+    buildPlaces();
+    await loadBuildings();
+    flyOverview();
+    updateLegend();
+    loadEnv(); loadSeismic();
+    setInterval(loadEnv, 10 * 60 * 1000);
+    setInterval(loadSeismic, 5 * 60 * 1000);
+  })();
+</script>
+</body>
+</html>
