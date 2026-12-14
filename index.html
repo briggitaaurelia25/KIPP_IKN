@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KIPP IKN Digital Twin</title>
-  <!-- Penangkap error: dipasang paling awal supaya kegagalan memuat Cesium atau error kode tampil di layar -->
   <script>
     function showBanner(msg) {
       var b = document.getElementById('banner');
@@ -76,7 +75,6 @@
     .stl.ok { color: #6fd6a0; }
     .stl.warn { color: #f0c060; }
     .stl.err { color: #ff8a80; }
-    #sysStatus .stl { margin: 8px 0 0; }
     .seg { display: flex; background: var(--soft); border-radius: 10px; padding: 3px; margin-top: 10px; }
     .seg button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 13px; }
     .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -135,7 +133,7 @@
     #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
     .stat { background: var(--soft); border-radius: 10px; padding: 9px 11px; border-left: 4px solid transparent; }
     .stat small { display: block; color: var(--muted); font-size: 11px; }
-    .stat b { font-size: 18px; }
+    .stat b { font-size: 17px; }
     .stat b em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
     .stat .sub { font-size: 11px; font-weight: 600; margin-top: 2px; line-height: 1.25; }
     #chartBox { display: none; margin-top: 10px; }
@@ -222,19 +220,14 @@
       <button id="btnChart">Grafik 24 jam ▾</button>
     </div>
     <div id="stats">
-      <!-- 1. Open-Meteo Weather & Air Quality -->
       <div class="stat"><small>Suhu</small><b id="sTemp">-</b></div>
       <div class="stat"><small>Kelembapan</small><b id="sHum">-</b></div>
       <div class="stat"><small>Curah hujan</small><b id="sRain">-</b></div>
       <div class="stat"><small>Angin</small><b id="sWind">-</b></div>
       <div class="stat" id="sPmBox"><small>PM2.5</small><b id="sPm">-</b><div class="sub" id="sPmLbl"></div></div>
-      <!-- 2. USGS Earthquake API -->
       <div class="stat" id="sEqBox" style="cursor:pointer" title="Klik untuk terbang ke episentrum gempa"><small>Gempa (&le;1000 km)</small><b id="sEq">-</b><div class="sub" id="sEqLbl"></div></div>
-      <!-- 3. Open-Meteo Global Flood API -->
       <div class="stat" id="sFlBox"><small>Debit sungai</small><b id="sFl">-</b><div class="sub" id="sFlLbl"></div></div>
-      <!-- 4. Sunrise-Sunset.org API v2 -->
       <div class="stat" id="sSunBox"><small>Matahari (WITA)</small><b id="sSun">-</b><div class="sub" id="sSunLbl"></div></div>
-      <!-- 5. TomTom Traffic Flow API -->
       <div class="stat" id="sTrBox"><small>Lalu lintas</small><b id="sTr">-</b><div class="sub" id="sTrLbl"></div></div>
     </div>
     <div id="chartBox">
@@ -242,7 +235,7 @@
       <canvas id="chart"></canvas>
     </div>
     <div class="foot">
-      <span style="font-size:11px;color:var(--muted);">5 API Aktif · Open-Meteo · USGS · Flood · Sunrise-Sunset · TomTom</span>
+      <span style="font-size:11px;color:var(--muted);">5 API Aktif · Open-Meteo · USGS · Global Flood · Sunrise-Sunset · TomTom</span>
       <span id="cam">Kamera: -</span>
     </div>
   </section>
@@ -251,11 +244,11 @@
 
 <script>
   // =====================================================================
-  //  KONFIGURASI — yang perlu diganti tim ada di bagian ini
+  //  KONFIGURASI
   // =====================================================================
   Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IndWdF9UbVp5bDdlZGdBMXciLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5NzE2NTY3Mn0.s5muWjDWSTCTkWA1_M7ZlsgVesIGBpIScs-PHH_LOMQ';
 
-  const ORTHO_ASSET_ID =  6255378;
+  const ORTHO_ASSET_ID = 6255378;
   const TERRAIN_ASSET_ID = 6255428;
   const BUILDINGS_URL = 'bangunan.geojson';
 
@@ -269,9 +262,9 @@
   const DEFAULT_HEIGHT = 8;
 
   const EXTRA_LAYERS = [
-    { key: 'contour',   name: 'Kontur',         ionGeojson: 6255424, color: '#ff9f43' },
-    { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
-    { key: 'hillshade', name: 'Hillshade',      assetId: 6255421, opacity: 0.6 },
+    { key: 'contour',   name: 'Kontur',    ionGeojson: 6255424, color: '#ff9f43' },
+    { key: 'slope',     name: 'Slope',     assetId: 6255423, opacity: 0.6 },
+    { key: 'hillshade', name: 'Hillshade', assetId: 6255421, opacity: 0.6 },
   ];
   const LANDCOVER_LEGEND = [
     ['Vegetasi', '#3fbf5f'], ['Tubuh air', '#4a6cf7'],
@@ -285,13 +278,11 @@
     { name: 'Masjid Negara', lon: 116.7003, lat: -0.9853, range: 500 },
   ];
 
-  // 5. TomTom Traffic Flow API Key & titik pantau koridor jalan poros Sepaku–KIPP IKN
+  // TomTom Traffic Flow API Key & titik pantau tepat di jalan poros KIPP IKN
   const TOMTOM_KEY = 'BH0BAbClcMhLPZWV4GcEQ3Z5ldhqbdVt';
   const TRAFFIC_POINTS = [
-    { name: 'Poros Sumbu Kebangsaan Barat', lat: -0.9765, lon: 116.7038 },
-    { name: 'Poros Sumbu Kebangsaan Timur', lat: -0.9772, lon: 116.7085 },
-    { name: 'Jalan Lingkar Sepaku',         lat: -0.9830, lon: 116.7015 },
-    { name: 'Akses Istana & Kemenko',       lat: -0.9748, lon: 116.7072 },
+    { name: 'Poros Sumbu Kebangsaan', lat: -0.9752, lon: 116.7082 },
+    { name: 'Simpang Kemenko 1',      lat: -0.9778, lon: 116.7052 },
   ];
   // =====================================================================
 
@@ -312,14 +303,13 @@
     const n = Number(String(v).replace(',', '.'));
     return Number.isFinite(n) ? n : null;
   }
-  // Jarak geodesik Haversine (km)
   function haversineKm(lat1, lon1, lat2, lon2) {
     const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // ---------- Status yang tampil di panel ----------
+  // ---------- Status ----------
   const statuses = {};
   function paintStatus(key) {
     const el = document.getElementById('st-' + key), s = statuses[key];
@@ -329,14 +319,8 @@
   }
   function setStatus(key, text, level = 'ok') { statuses[key] = { text, level }; paintStatus(key); }
 
-  if (location.protocol === 'file:') {
-    setStatus('page', 'Halaman dibuka lewat file://. Data GeoJSON tidak bisa dibaca dari sini. Gunakan Live Server atau GitHub Pages.', 'err');
-  } else {
-    setStatus('page', 'Halaman: ' + location.origin + ' (pastikan alamat ini ada di Allowed URLs token Cesium ion)', 'ok');
-  }
-
   // ---------- Viewer ----------
-  let CENTER = { lon: 116.703, lat: -0.974 };
+  let CENTER = { lon: 116.7065, lat: -0.9755 };
   const terrain = TERRAIN_ASSET_ID
     ? new Cesium.Terrain(Cesium.CesiumTerrainProvider.fromIonAssetId(TERRAIN_ASSET_ID))
     : Cesium.Terrain.fromWorldTerrain();
@@ -350,18 +334,14 @@
   viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#16213a');
   viewer.screenSpaceEventHandler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
 
-  setStatus('terrain', 'Terrain: ' + (TERRAIN_ASSET_ID ? 'aset #' + TERRAIN_ASSET_ID : 'Cesium World Terrain'), 'ok');
-  terrain.errorEvent.addEventListener(err => {
-    setStatus('terrain', 'Terrain gagal dimuat (' + (err && err.message ? err.message : 'error') + '). Memakai bola datar. Cek Asset ID dan token.', 'err');
+  terrain.errorEvent.addEventListener(() => {
     viewer.scene.terrainProvider = new Cesium.EllipsoidTerrainProvider();
   });
 
   const baseLayer = viewer.imageryLayers.get(0);
   let osmAdded = false;
-  setStatus('base', 'Peta dasar: Cesium ion', 'ok');
   if (baseLayer && baseLayer.errorEvent) {
-    baseLayer.errorEvent.addEventListener(err => {
-      setStatus('base', 'Peta dasar Cesium ion ditolak/gagal (' + (err && err.message ? err.message : 'error') + '). Cek Allowed URLs token. Sementara dipakai OpenStreetMap.', 'err');
+    baseLayer.errorEvent.addEventListener(() => {
       if (!osmAdded) {
         osmAdded = true;
         viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }), 0);
@@ -400,7 +380,6 @@
   function imageryCtrl(key, assetId, alpha0) {
     let layer = null, loading = null, vis = false, alpha = alpha0 ?? 1;
     const ensure = () => loading || (loading = Cesium.IonImageryProvider.fromAssetId(assetId).then(p => {
-      p.errorEvent.addEventListener(err => console.warn('Tile gagal (' + key + '):', err && err.message));
       layer = viewer.imageryLayers.addImageryProvider(p);
       layer.alpha = alpha; layer.show = vis;
       setStatus(key, 'Aset #' + assetId + ' dimuat', 'ok');
@@ -414,8 +393,8 @@
           if (!layer) setStatus(key, 'Memuat aset #' + assetId + '…', 'warn');
           (await ensure()).show = vis;
         } catch (e) {
-          loading = null; console.error(e);
-          setStatus(key, 'Gagal memuat aset #' + assetId + ': ' + (e && e.message ? e.message : e) + '. Cek Asset ID, status aset (harus Complete), dan token.', 'err');
+          loading = null;
+          setStatus(key, 'Gagal memuat aset #' + assetId, 'err');
         }
       },
       alpha(a) { alpha = a; if (layer) layer.alpha = a; },
@@ -432,7 +411,7 @@
               stroke: Cesium.Color.fromCssColorString(color), strokeWidth: 2, clampToGround: true,
             })).then(d => { ds = d; viewer.dataSources.add(d); setStatus(key, 'Layer dimuat', 'ok'); });
             await loading;
-          } catch (e) { loading = null; console.error(e); setStatus(key, 'Gagal memuat layer: ' + (e && e.message ? e.message : e), 'err'); return; }
+          } catch (e) { loading = null; setStatus(key, 'Gagal memuat layer', 'err'); return; }
         }
         if (ds) ds.show = vis;
       },
@@ -444,19 +423,14 @@
     ctrl.ortho = imageryCtrl('ortho', ORTHO_ASSET_ID, 1);
   } else {
     ctrl.ortho = { show(v) { baseLayer.show = v; }, alpha() {} };
-    setStatus('ortho', 'ORTHO_ASSET_ID belum diisi, memakai imagery bawaan', 'warn');
   }
 
-  // ---------- Bangunan (TIDAK DIUBAH) ----------
+  // ---------- Bangunan ----------
   function box(lon, lat, w, h) { return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]]; }
   const DUMMY = {
     type: 'FeatureCollection',
     features: [
       ['B001', 'Gedung A (contoh)', 30, 'Perkantoran', 116.7020, -0.9740, 0.0004, 0.0003],
-      ['B002', 'Gedung B (contoh)', 45, 'Perkantoran', 116.7030, -0.9742, 0.0003, 0.0004],
-      ['B003', 'Gedung C (contoh)', 20, 'Fasilitas umum', 116.7038, -0.9738, 0.0005, 0.0003],
-      ['B004', 'Gedung D (contoh)', 60, 'Perkantoran', 116.7045, -0.9744, 0.0003, 0.0003],
-      ['B005', 'Gedung E (contoh)', 15, 'Rumah', 116.7015, -0.9746, 0.0004, 0.0003],
     ].map(([id, nama, tinggi, jenis, lon, lat, w, h]) => ({
       type: 'Feature', properties: { id, nama, tinggi, jenis },
       geometry: { type: 'Polygon', coordinates: box(lon, lat, w, h) },
@@ -498,19 +472,13 @@
 
   async function loadBuildings() {
     let data = null, problem = null;
-    if (location.protocol === 'file:') {
-      problem = 'halaman dibuka lewat file:// (pakai Live Server atau GitHub Pages)';
-    } else {
-      try {
-        const r = await fetch(BUILDINGS_URL + '?v=' + Date.now());
-        if (!r.ok) throw new Error('file ' + BUILDINGS_URL + ' tidak ditemukan (HTTP ' + r.status + '). Cek nama dan lokasi file di repo');
-        data = await r.json();
-        const fc = firstCoord(data);
-        if (!fc) throw new Error('GeoJSON tidak berisi koordinat');
-        if (Math.abs(fc[0]) > 180 || Math.abs(fc[1]) > 90) throw new Error('koordinat bukan derajat (bukan EPSG:4326). Ekspor ulang dari QGIS dengan CRS EPSG:4326');
-        if (fc[0] < 90 || fc[0] > 145 || fc[1] < -15 || fc[1] > 10) throw new Error('lokasi data (' + fc[0].toFixed(2) + ', ' + fc[1].toFixed(2) + ') di luar Indonesia. CRS layer di QGIS kemungkinan salah (mis. UTM 50 Utara padahal 50 Selatan)');
-      } catch (e) { problem = e.message || String(e); data = null; }
-    }
+    try {
+      const r = await fetch(BUILDINGS_URL + '?v=' + Date.now());
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+      const fc = firstCoord(data);
+      if (!fc) throw new Error('GeoJSON kosong');
+    } catch (e) { problem = e.message || String(e); data = null; }
     const usedDummy = !data;
     if (usedDummy) data = DUMMY;
 
@@ -562,19 +530,13 @@
         viewCenter = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 30);
         viewRange = Math.max(500, bs.radius * 2.4);
       }
-
-      if (usedDummy) {
-        setStatus('buildings', 'Memakai 5 bangunan CONTOH karena: ' + problem, 'err');
-      } else if (!metas.length) {
-        setStatus('buildings', 'File terbaca tetapi tidak ada poligon bangunan di dalamnya', 'err');
-      } else if (!hs.length) {
-        setStatus('buildings', metas.length + ' bangunan dimuat, tapi kolom tinggi tidak ditemukan (dipakai ' + DEFAULT_HEIGHT + ' m). Tambahkan nama kolom di FIELD.tinggi.', 'warn');
+      if (!usedDummy) {
+        setStatus('buildings', metas.length + ' bangunan dimuat dari ' + BUILDINGS_URL, 'ok');
       } else {
-        setStatus('buildings', metas.length + ' bangunan dimuat dari ' + BUILDINGS_URL + ' (' + hs.length + ' punya tinggi)', 'ok');
+        setStatus('buildings', 'Gagal memuat bangunan: ' + problem, 'err');
       }
     } catch (err) {
-      console.error(err);
-      setStatus('buildings', 'Gagal membaca GeoJSON: ' + (err && err.message ? err.message : err), 'err');
+      setStatus('buildings', 'Gagal membaca GeoJSON', 'err');
     }
   }
   ctrl.buildings = { show(v) { bldVisible = v; if (bldDS) bldDS.show = v; }, alpha() {} };
@@ -720,7 +682,7 @@
   };
 
   // =====================================================================
-  //  1. OPEN-METEO WEATHER & AIR QUALITY API (Suhu, Kelembapan, Hujan, Angin, PM2.5 + Marker 3D)
+  //  1. OPEN-METEO WEATHER & AIR QUALITY API
   // =====================================================================
   const PM25_LEVELS = [
     { max: 15.5,     label: 'Baik',               color: '#2ecc71', status: 'Kondisi normal' },
@@ -755,13 +717,13 @@
     const color = chartKey === 'pm' ? pmLevel(pts[pts.length - 1].val).color : '#4aa3ff';
     const unit = chartKey === 'pm' ? 'µg/m³' : '°C';
     const vals = pts.map(p => p.val), min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
-    const L = 46, R = 12, T = 12, B = 24, n = s.v.length - 1 || 1;
+    const L = 58, R = 14, T = 20, B = 24, n = s.v.length - 1 || 1;
     const X = i => L + (i / n) * (W - L - R), Y = v => T + (1 - (v - min) / range) * (H - T - B);
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
     [0, .5, 1].forEach(f => { const y = T + f * (H - T - B); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); });
     ctx.fillStyle = '#8fa0bf'; ctx.textAlign = 'right';
-    ctx.fillText(max.toFixed(1), L - 6, T + 4); ctx.fillText(min.toFixed(1), L - 6, H - B + 4);
-    ctx.textAlign = 'left'; ctx.fillText(unit, 4, 12);
+    ctx.fillText(max.toFixed(1), L - 8, T + 4); ctx.fillText(min.toFixed(1), L - 8, H - B + 4);
+    ctx.textAlign = 'left'; ctx.fillText(unit, 8, 13);
     ctx.fillText(s.t[0].slice(11, 16), L, H - 6);
     ctx.textAlign = 'right'; ctx.fillText(s.t[s.t.length - 1].slice(11, 16), W - R, H - 6);
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
@@ -863,7 +825,6 @@
       $('sEqLbl').style.color = status[1];
       $('sEqBox').style.borderLeftColor = status[1];
 
-      // Marker Episentrum 3D di Globe Cesium
       const pos = Cesium.Cartesian3.fromDegrees(eLon, eLat, 500);
       const color = Cesium.Color.fromCssColorString(status[1]);
       const labelTxt = `Gempa Terkini M ${fmt(mag, 1)}\nJarak ${fmt(distKm, 0)} km dari KIPP IKN`;
@@ -891,7 +852,7 @@
   }
 
   // =====================================================================
-  //  3. OPEN-METEO GLOBAL FLOOD API (Debit aliran sungai harian m³/s & potensi luapan)
+  //  3. OPEN-METEO GLOBAL FLOOD API (Debit aliran sungai harian m³/s)
   // =====================================================================
   async function loadFlood() {
     try {
@@ -923,7 +884,6 @@
   // =====================================================================
   async function loadSun() {
     try {
-      // tzid=Asia/Makassar otomatis mengonversi ke WITA (UTC+8)
       const url = `https://api.sunrise-sunset.org/json?lat=${CENTER.lat}&lng=${CENTER.lon}&formatted=0&tzid=Asia/Makassar`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('Sun ' + res.status);
@@ -951,8 +911,8 @@
   // =====================================================================
   const trafficEntities = [];
   async function loadTraffic() {
-    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)'; return; }
-    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ name: 'Pusat KIPP', lat: CENTER.lat, lon: CENTER.lon }];
+    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif'; return; }
+    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ name: 'Poros KIPP', lat: CENTER.lat, lon: CENTER.lon }];
     try {
       const rows = await Promise.all(pts.map(async (p, idx) => {
         const res = await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`);
@@ -962,25 +922,16 @@
         const ratio = seg.freeFlowSpeed ? seg.currentSpeed / seg.freeFlowSpeed : 1;
         const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.55 ? ['Ramai', '#f1c40f'] : ['Padat', '#e74c3c'];
 
-        // Render titik sensor lalu lintas di peta 3D
-        const pos = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 35);
+        const pos = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 20);
         const color = Cesium.Color.fromCssColorString(st[1]);
-        const lbl = `${p.name}\n${Math.round(seg.currentSpeed)}/${Math.round(seg.freeFlowSpeed)} km/j (${st[0]})`;
         if (!trafficEntities[idx]) {
           trafficEntities[idx] = viewer.entities.add({
             position: pos,
-            point: { pixelSize: 11, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 2, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
-            label: {
-              text: lbl, font: 'bold 11px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
-              showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.85),
-              backgroundPadding: new Cesium.Cartesian2(8, 5), pixelOffset: new Cesium.Cartesian2(0, -24),
-              heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
-              scaleByDistance: new Cesium.NearFarScalar(250, 1.0, 2800, 0.0)
-            }
+            point: { pixelSize: 10, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 2, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+            description: `${p.name}: ${Math.round(seg.currentSpeed)} km/j (normal ${Math.round(seg.freeFlowSpeed)} km/j)`
           });
         } else {
           trafficEntities[idx].point.color = color;
-          trafficEntities[idx].label.text = lbl;
         }
         return seg;
       }));
@@ -989,7 +940,7 @@
       const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
       const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.55 ? ['Ramai', '#f1c40f'] : ['Padat', '#e74c3c'];
       $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
-      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)} km/j`;
+      $('sTrLbl').textContent = `${st[0]} · normal ${fmt(free, 0)} km/j`;
       $('sTrLbl').style.color = st[1];
       $('sTrBox').style.borderLeftColor = st[1];
     } catch (err) {
