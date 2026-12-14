@@ -123,28 +123,27 @@
     #infoAttrs td:first-child { color: var(--muted); width: 42%; padding-right: 8px; }
     #infoAttrs caption { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding-bottom: 4px; }
 
-    /* ---------- Dock lingkungan ---------- */
+    /* ---------- Dock lingkungan (5 API Smart City) ---------- */
     #dock { left: calc(var(--side) + 32px); right: 76px; bottom: 16px; padding: 12px 14px; }
-    #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    #dock .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     #dock .head b { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
     .live { width: 9px; height: 9px; border-radius: 50%; background: #e5534b; animation: pulse 1.8s infinite; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(229,83,75,.6); } 70% { box-shadow: 0 0 0 9px rgba(229,83,75,0); } 100% { box-shadow: 0 0 0 0 rgba(229,83,75,0); } }
     #dock .head .sp { flex: 1; }
     #updated, #cam { font-size: 11px; color: var(--muted); }
-    #btnChart, .sensor-pill { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 11px; }
-    .sensor-pill.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-    #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
-    .stat { background: var(--soft); border-radius: 10px; padding: 9px 12px; border-left: 4px solid transparent; }
+    #btnChart { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 11px; font-size: 12px; }
+    #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
+    .stat { background: var(--soft); border-radius: 10px; padding: 9px 11px; border-left: 4px solid transparent; }
     .stat small { display: block; color: var(--muted); font-size: 11px; }
-    .stat b { font-size: 19px; }
+    .stat b { font-size: 18px; }
     .stat b em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
-    .stat .sub { font-size: 11px; font-weight: 600; }
+    .stat .sub { font-size: 11px; font-weight: 600; margin-top: 2px; line-height: 1.25; }
     #chartBox { display: none; margin-top: 10px; }
     #chartBox .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
     #chartBox .tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 12px; font-size: 12px; }
     #chartBox .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
     #chart { width: 100%; height: 150px; display: block; background: var(--soft); border-radius: 10px; }
-    #dock .foot { margin-top: 8px; text-align: right; }
+    #dock .foot { margin-top: 8px; display: flex; justify-content: space-between; align-items: center; }
 
     #toast { position: absolute; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%); background: #101a30; border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 10px 18px; font-size: 14px; display: none; max-width: 80%; text-align: center; box-shadow: var(--shadow); }
 
@@ -219,24 +218,33 @@
     <div class="head">
       <span class="live"></span><b>Kondisi kawasan</b>
       <span id="updated"></span>
-      <!-- [TAMBAHAN] Tombol pilih 4 titik sensor Open-Meteo -->
-      <div id="sensorTabs" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
       <span class="sp"></span>
       <button id="btnChart">Grafik 24 jam ▾</button>
     </div>
     <div id="stats">
+      <!-- 1. Open-Meteo Weather & Air Quality -->
       <div class="stat"><small>Suhu</small><b id="sTemp">-</b></div>
       <div class="stat"><small>Kelembapan</small><b id="sHum">-</b></div>
       <div class="stat"><small>Curah hujan</small><b id="sRain">-</b></div>
       <div class="stat"><small>Angin</small><b id="sWind">-</b></div>
       <div class="stat" id="sPmBox"><small>PM2.5</small><b id="sPm">-</b><div class="sub" id="sPmLbl"></div></div>
+      <!-- 2. USGS Earthquake API -->
+      <div class="stat" id="sEqBox" style="cursor:pointer" title="Klik untuk terbang ke episentrum gempa"><small>Gempa (&le;1000 km)</small><b id="sEq">-</b><div class="sub" id="sEqLbl"></div></div>
+      <!-- 3. Open-Meteo Global Flood API -->
+      <div class="stat" id="sFlBox"><small>Debit sungai</small><b id="sFl">-</b><div class="sub" id="sFlLbl"></div></div>
+      <!-- 4. Sunrise-Sunset.org API v2 -->
+      <div class="stat" id="sSunBox"><small>Matahari (WITA)</small><b id="sSun">-</b><div class="sub" id="sSunLbl"></div></div>
+      <!-- 5. TomTom Traffic Flow API -->
       <div class="stat" id="sTrBox"><small>Lalu lintas</small><b id="sTr">-</b><div class="sub" id="sTrLbl"></div></div>
     </div>
     <div id="chartBox">
       <div class="tabs"><button id="tabPm" class="on">PM2.5</button><button id="tabTemp">Suhu</button></div>
       <canvas id="chart"></canvas>
     </div>
-    <div class="foot"><span id="cam">Kamera: -</span></div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--muted);">5 API Aktif · Open-Meteo · USGS · Flood · Sunrise-Sunset · TomTom</span>
+      <span id="cam">Kamera: -</span>
+    </div>
   </section>
 
   <div id="toast"></div>
@@ -277,24 +285,13 @@
     { name: 'Masjid Negara', lon: 116.7003, lat: -0.9853, range: 500 },
   ];
 
-  // [TAMBAHAN] 4 Titik Sensor Open-Meteo API yang berbeda koordinat di KIPP IKN
-  const ENV_SENSORS = [
-    { id: 'S1', name: 'Sensor 1 · Istana Negara', lon: 116.7092, lat: -0.9743 },
-    { id: 'S2', name: 'Sensor 2 · Kemenko 1',     lon: 116.7042, lat: -0.9781 },
-    { id: 'S3', name: 'Sensor 3 · Hunian ASN',    lon: 116.6958, lat: -0.9795 },
-    { id: 'S4', name: 'Sensor 4 · Masjid Negara', lon: 116.7003, lat: -0.9853 },
-  ];
-
-  // [TAMBAHAN] TomTom Traffic API — Tempel API Key gratis dari developer.tomtom.com di sini
-  // Contoh: const TOMTOM_KEY = 'AbCdEfGhIjKlMnOpQrStUvWxYz123456';
-  const TOMTOM_KEY = null;
-
-  // 4 Titik pantau ruas jalan utama KIPP IKN untuk TomTom Traffic Flow API
+  // 5. TomTom Traffic Flow API Key & titik pantau koridor jalan poros Sepaku–KIPP IKN
+  const TOMTOM_KEY = 'BH0BAbClcMhLPZWV4GcEQ3Z5ldhqbdVt';
   const TRAFFIC_POINTS = [
-    { name: 'Sumbu Kebangsaan Barat', lat: -0.9765, lon: 116.7038 },
-    { name: 'Sumbu Kebangsaan Timur', lat: -0.9772, lon: 116.7085 },
-    { name: 'Jl. Lingkar Sepaku',     lat: -0.9830, lon: 116.7015 },
-    { name: 'Akses Istana & Kemenko', lat: -0.9748, lon: 116.7072 },
+    { name: 'Poros Sumbu Kebangsaan Barat', lat: -0.9765, lon: 116.7038 },
+    { name: 'Poros Sumbu Kebangsaan Timur', lat: -0.9772, lon: 116.7085 },
+    { name: 'Jalan Lingkar Sepaku',         lat: -0.9830, lon: 116.7015 },
+    { name: 'Akses Istana & Kemenko',       lat: -0.9748, lon: 116.7072 },
   ];
   // =====================================================================
 
@@ -314,6 +311,12 @@
     if (v === null || v === undefined) return null;
     const n = Number(String(v).replace(',', '.'));
     return Number.isFinite(n) ? n : null;
+  }
+  // Jarak geodesik Haversine (km)
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   // ---------- Status yang tampil di panel ----------
@@ -444,7 +447,7 @@
     setStatus('ortho', 'ORTHO_ASSET_ID belum diisi, memakai imagery bawaan', 'warn');
   }
 
-  // ---------- Bangunan ----------
+  // ---------- Bangunan (TIDAK DIUBAH) ----------
   function box(lon, lat, w, h) { return [[[lon, lat], [lon + w, lat], [lon + w, lat + h], [lon, lat + h], [lon, lat]]]; }
   const DUMMY = {
     type: 'FeatureCollection',
@@ -630,7 +633,7 @@
     PLACES.forEach(p => add(p.name, () => flyTo(p)));
   }
 
-  // ---------- Pilih bangunan / sensor + info ----------
+  // ---------- Pilih bangunan + info ----------
   function select(m) {
     const prev = selected; selected = m || null;
     if (prev && prev.e.polygon) prev.e.polygon.material = colorFor(prev);
@@ -657,13 +660,6 @@
   }
   viewer.selectedEntityChanged.addEventListener(e => {
     if (measuring) return;
-    // Cek apakah yang diklik adalah salah satu dari 4 pin sensor Open-Meteo
-    if (e && sensorByEntity.has(e)) {
-      const idx = sensorByEntity.get(e);
-      activateSensor(idx, false);
-      select(null);
-      return;
-    }
     select(e ? metaByEntity.get(e) : null);
   });
   $('btnClose').onclick = () => { viewer.selectedEntity = undefined; select(null); };
@@ -723,7 +719,9 @@
     else $('toast').style.display = 'none';
   };
 
-  // ---------- Monitoring: 4 Titik Sensor Open-Meteo ----------
+  // =====================================================================
+  //  1. OPEN-METEO WEATHER & AIR QUALITY API (Suhu, Kelembapan, Hujan, Angin, PM2.5 + Marker 3D)
+  // =====================================================================
   const PM25_LEVELS = [
     { max: 15.5,     label: 'Baik',               color: '#2ecc71', status: 'Kondisi normal' },
     { max: 55.4,     label: 'Sedang',             color: '#f1c40f', status: 'Perlu perhatian' },
@@ -732,11 +730,7 @@
     { max: Infinity, label: 'Berbahaya',          color: '#b56bdc', status: 'Berbahaya' },
   ];
   const pmLevel = v => PM25_LEVELS.find(l => v <= l.max);
-  let series = { pm: null, temp: null }, chartKey = 'pm';
-  let sensorData = []; // menyimpan hasil fetch 4 sensor
-  let activeSensorIdx = 0;
-  const sensorEntities = [];
-  const sensorByEntity = new Map();
+  let series = { pm: null, temp: null }, chartKey = 'pm', envEntity = null;
 
   function last24(d, key) {
     const times = d.hourly.time, vals = d.hourly[key];
@@ -785,118 +779,217 @@
   $('tabTemp').onclick = () => { chartKey = 'temp'; $('tabTemp').classList.add('on'); $('tabPm').classList.remove('on'); drawChart(); };
   window.addEventListener('resize', drawChart);
 
-  function buildSensorTabs() {
-    const box = $('sensorTabs');
-    box.innerHTML = '';
-    ENV_SENSORS.forEach((s, i) => {
-      const b = document.createElement('button');
-      b.className = 'sensor-pill' + (i === activeSensorIdx ? ' on' : '');
-      b.textContent = s.id;
-      b.title = s.name;
-      b.onclick = () => activateSensor(i, true);
-      box.appendChild(b);
-    });
-  }
-
-  function updateSensorMarker(idx, sCfg, temp, pm, lvl) {
-    const text = `[${sCfg.id}] ${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
+  function updateEnvMarker(temp, pm, lvl) {
+    const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
     const color = Cesium.Color.fromCssColorString(lvl.color);
-    const pos = Cesium.Cartesian3.fromDegrees(sCfg.lon, sCfg.lat, 85);
-    if (!sensorEntities[idx]) {
-      const ent = viewer.entities.add({
+    const pos = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
+    if (!envEntity) {
+      envEntity = viewer.entities.add({
         position: pos,
-        point: {
-          pixelSize: idx === activeSensorIdx ? 16 : 12,
-          color: Cesium.Color.WHITE,
-          outlineColor: color,
-          outlineWidth: 5,
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY
-        },
+        point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
         label: {
-          text,
-          font: 'bold 12px system-ui, sans-serif',
-          fillColor: Cesium.Color.WHITE,
-          showBackground: true,
-          backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.88),
-          backgroundPadding: new Cesium.Cartesian2(10, 6),
-          pixelOffset: new Cesium.Cartesian2(0, -32),
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(300, 1.0, 4500, 0.55),
+          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
+          backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
+          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       });
-      sensorEntities[idx] = ent;
-      sensorByEntity.set(ent, idx);
     } else {
-      sensorEntities[idx].position = pos;
-      sensorEntities[idx].point.outlineColor = color;
-      sensorEntities[idx].point.pixelSize = idx === activeSensorIdx ? 16 : 12;
-      sensorEntities[idx].label.text = text;
-    }
-  }
-
-  function activateSensor(idx, fly = false) {
-    activeSensorIdx = idx;
-    document.querySelectorAll('#sensorTabs .sensor-pill').forEach((el, i) => el.classList.toggle('on', i === idx));
-    sensorEntities.forEach((ent, i) => { if (ent) ent.point.pixelSize = i === idx ? 16 : 12; });
-
-    const item = sensorData[idx];
-    if (!item) return;
-    const { cfg, c, pm, lvl, wd, ad } = item;
-    $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
-    $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
-    $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
-    $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
-    $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
-    $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
-    $('sPmBox').style.borderLeftColor = lvl.color;
-    series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
-    drawChart();
-    $('updated').textContent = `${cfg.name} · Open-Meteo ${new Date().toLocaleTimeString('id-ID')}`;
-
-    if (fly) {
-      flyTo({ lon: cfg.lon, lat: cfg.lat, range: 650 });
+      envEntity.position = pos;
+      envEntity.point.outlineColor = color; envEntity.label.text = text;
     }
   }
 
   async function loadEnv() {
     try {
-      const results = await Promise.all(ENV_SENSORS.map(async (cfg, idx) => {
-        const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-        const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${cfg.lat}&longitude=${cfg.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-        const [wd, ad] = await Promise.all([w, a]);
-        const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
-        updateSensorMarker(idx, cfg, c.temperature_2m, pm, lvl);
-        return { cfg, c, pm, lvl, wd, ad };
-      }));
-      sensorData = results;
-      activateSensor(activeSensorIdx, false);
+      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
+      const [wd, ad] = await Promise.all([w, a]);
+      const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
+      $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
+      $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
+      $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
+      $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
+      $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
+      $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
+      $('sPmBox').style.borderLeftColor = lvl.color;
+      series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
+      drawChart();
+      updateEnvMarker(c.temperature_2m, pm, lvl);
+      $('updated').textContent = 'Real-Time · ' + new Date().toLocaleTimeString('id-ID');
+    } catch (err) { console.error(err); $('updated').textContent = 'Gagal memuat Open-Meteo'; }
+  }
+
+  // =====================================================================
+  //  2. USGS EARTHQUAKE API (Magnitudo radius 1000 km, Jarak Geodesik, Marker 3D)
+  // =====================================================================
+  let eqEntity = null, latestEqCoords = null;
+  $('sEqBox').onclick = () => {
+    if (latestEqCoords) {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(latestEqCoords.lon, latestEqCoords.lat, 350000),
+        duration: 2
+      });
+      toast(`Terbang ke episentrum gempa (${latestEqCoords.place})`, 4000);
+    }
+  };
+
+  async function loadEarthquake() {
+    try {
+      const start = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+      const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${CENTER.lat}&longitude=${CENTER.lon}&maxradiuskm=1000&starttime=${start}&orderby=time&limit=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('USGS ' + res.status);
+      const data = await res.json();
+      if (!data.features || !data.features.length) {
+        $('sEq').innerHTML = `Nihil`;
+        $('sEqLbl').textContent = 'Aman · 0 gempa (30h)';
+        $('sEqLbl').style.color = '#2ecc71';
+        $('sEqBox').style.borderLeftColor = '#2ecc71';
+        return;
+      }
+      const f = data.features[0];
+      const mag = f.properties.mag;
+      const [eLon, eLat, eDepth] = f.geometry.coordinates;
+      const distKm = haversineKm(CENTER.lat, CENTER.lon, eLat, eLon);
+      latestEqCoords = { lon: eLon, lat: eLat, place: f.properties.place || 'Episentrum' };
+
+      const status = (mag >= 5.5 && distKm <= 300) ? ['Waspada Tinggi', '#e74c3c']
+                   : (mag >= 4.5 && distKm <= 500) ? ['Siaga Seismik', '#f1c40f']
+                   : ['Aman (Jauh)', '#2ecc71'];
+
+      $('sEq').innerHTML = `M ${fmt(mag, 1)} <em>(${fmt(distKm, 0)} km)</em>`;
+      $('sEqLbl').textContent = `${status[0]} · kedalaman ${fmt(eDepth, 0)} km`;
+      $('sEqLbl').style.color = status[1];
+      $('sEqBox').style.borderLeftColor = status[1];
+
+      // Marker Episentrum 3D di Globe Cesium
+      const pos = Cesium.Cartesian3.fromDegrees(eLon, eLat, 500);
+      const color = Cesium.Color.fromCssColorString(status[1]);
+      const labelTxt = `Gempa Terkini M ${fmt(mag, 1)}\nJarak ${fmt(distKm, 0)} km dari KIPP IKN`;
+      if (!eqEntity) {
+        eqEntity = viewer.entities.add({
+          position: pos,
+          point: { pixelSize: 16, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 3, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+          ellipse: { semiMinorAxis: 35000, semiMajorAxis: 35000, material: color.withAlpha(0.25), outline: true, outlineColor: color },
+          label: {
+            text: labelTxt, font: 'bold 13px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+            showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
+            backgroundPadding: new Cesium.Cartesian2(10, 6), pixelOffset: new Cesium.Cartesian2(0, -32),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY
+          }
+        });
+      } else {
+        eqEntity.position = pos;
+        eqEntity.point.color = color;
+        eqEntity.label.text = labelTxt;
+      }
     } catch (err) {
       console.error(err);
-      $('updated').textContent = 'Gagal memuat Open-Meteo';
+      $('sEqLbl').textContent = 'gagal memuat USGS';
     }
   }
 
-  // ---------- Monitoring: TomTom Traffic ----------
-  async function loadTraffic() {
-    if (!TOMTOM_KEY) {
-      $('sTr').textContent = '-';
-      $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)';
-      return;
-    }
-    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ lat: CENTER.lat, lon: CENTER.lon }];
+  // =====================================================================
+  //  3. OPEN-METEO GLOBAL FLOOD API (Debit aliran sungai harian m³/s & potensi luapan)
+  // =====================================================================
+  async function loadFlood() {
     try {
-      const rows = await Promise.all(pts.map(p =>
-        fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`)
-          .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); })
-          .then(j => j.flowSegmentData)
-      ));
+      const url = `https://flood-api.open-meteo.com/v1/flood?latitude=${CENTER.lat}&longitude=${CENTER.lon}&daily=river_discharge&forecast_days=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Flood ' + res.status);
+      const d = await res.json();
+      const dis = d.daily && d.daily.river_discharge ? d.daily.river_discharge[0] : null;
+      if (dis === null || dis === undefined) {
+        $('sFl').innerHTML = `0,0<em>m³/s</em>`;
+        $('sFlLbl').textContent = 'Normal';
+        return;
+      }
+      const st = dis >= 150 ? ['Potensi Luapan Tinggi', '#e74c3c']
+               : dis >= 50  ? ['Waspada Debit Naik', '#f1c40f']
+               : ['Normal · Aman', '#2ecc71'];
+      $('sFl').innerHTML = `${fmt(dis, 1)}<em>m³/s</em>`;
+      $('sFlLbl').textContent = st[0];
+      $('sFlLbl').style.color = st[1];
+      $('sFlBox').style.borderLeftColor = st[1];
+    } catch (err) {
+      console.error(err);
+      $('sFlLbl').textContent = 'gagal memuat Flood API';
+    }
+  }
+
+  // =====================================================================
+  //  4. SUNRISE-SUNSET.ORG API v2 (Jam terbit, terbenam WITA, durasi siang)
+  // =====================================================================
+  async function loadSun() {
+    try {
+      // tzid=Asia/Makassar otomatis mengonversi ke WITA (UTC+8)
+      const url = `https://api.sunrise-sunset.org/json?lat=${CENTER.lat}&lng=${CENTER.lon}&formatted=0&tzid=Asia/Makassar`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Sun ' + res.status);
+      const j = await res.json();
+      if (j.status !== 'OK') throw new Error('Sun status ' + j.status);
+      const r = j.results;
+      const toWita = iso => new Date(iso).toLocaleTimeString('id-ID', { timeZone: 'Asia/Makassar', hour: '2-digit', minute: '2-digit' });
+      const sr = toWita(r.sunrise);
+      const ss = toWita(r.sunset);
+      const hrs = Math.floor(r.day_length / 3600);
+      const mins = Math.round((r.day_length % 3600) / 60);
+
+      $('sSun').innerHTML = `${sr} – ${ss}`;
+      $('sSunLbl').textContent = `Siang ${hrs}j ${mins}m · WITA`;
+      $('sSunLbl').style.color = '#f5b041';
+      $('sSunBox').style.borderLeftColor = '#f5b041';
+    } catch (err) {
+      console.error(err);
+      $('sSunLbl').textContent = 'gagal memuat Sun API';
+    }
+  }
+
+  // =====================================================================
+  //  5. TOMTOM TRAFFIC FLOW API (Poros Sepaku–KIPP IKN + Marker Sensor 3D)
+  // =====================================================================
+  const trafficEntities = [];
+  async function loadTraffic() {
+    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)'; return; }
+    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ name: 'Pusat KIPP', lat: CENTER.lat, lon: CENTER.lon }];
+    try {
+      const rows = await Promise.all(pts.map(async (p, idx) => {
+        const res = await fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`);
+        if (!res.ok) throw new Error('TomTom ' + res.status);
+        const j = await res.json();
+        const seg = j.flowSegmentData;
+        const ratio = seg.freeFlowSpeed ? seg.currentSpeed / seg.freeFlowSpeed : 1;
+        const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.55 ? ['Ramai', '#f1c40f'] : ['Padat', '#e74c3c'];
+
+        // Render titik sensor lalu lintas di peta 3D
+        const pos = Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 35);
+        const color = Cesium.Color.fromCssColorString(st[1]);
+        const lbl = `${p.name}\n${Math.round(seg.currentSpeed)}/${Math.round(seg.freeFlowSpeed)} km/j (${st[0]})`;
+        if (!trafficEntities[idx]) {
+          trafficEntities[idx] = viewer.entities.add({
+            position: pos,
+            point: { pixelSize: 11, color, outlineColor: Cesium.Color.WHITE, outlineWidth: 2, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
+            label: {
+              text: lbl, font: 'bold 11px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
+              showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.85),
+              backgroundPadding: new Cesium.Cartesian2(8, 5), pixelOffset: new Cesium.Cartesian2(0, -24),
+              heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              scaleByDistance: new Cesium.NearFarScalar(250, 1.0, 2800, 0.0)
+            }
+          });
+        } else {
+          trafficEntities[idx].point.color = color;
+          trafficEntities[idx].label.text = lbl;
+        }
+        return seg;
+      }));
+
       const avg = k => rows.reduce((s, r) => s + r[k], 0) / rows.length;
       const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
-      const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.5 ? ['Padat', '#f1c40f'] : ['Macet', '#e74c3c'];
+      const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.55 ? ['Ramai', '#f1c40f'] : ['Padat', '#e74c3c'];
       $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
-      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`;
+      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)} km/j`;
       $('sTrLbl').style.color = st[1];
       $('sTrBox').style.borderLeftColor = st[1];
     } catch (err) {
@@ -908,13 +1001,17 @@
   // ---------- Mulai ----------
   (async function init() {
     buildPlaces();
-    buildSensorTabs();
     await loadBuildings();
     flyOverview();
     updateLegend();
     loadEnv();
+    loadEarthquake();
+    loadFlood();
+    loadSun();
     loadTraffic();
     setInterval(loadEnv, 10 * 60 * 1000);
+    setInterval(loadEarthquake, 15 * 60 * 1000);
+    setInterval(loadFlood, 30 * 60 * 1000);
     setInterval(loadTraffic, 5 * 60 * 1000);
   })();
 </script>
