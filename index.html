@@ -225,7 +225,7 @@
       <div class="stat"><small>Curah hujan</small><b id="sRain">-</b></div>
       <div class="stat"><small>Angin</small><b id="sWind">-</b></div>
       <div class="stat" id="sPmBox"><small>PM2.5</small><b id="sPm">-</b><div class="sub" id="sPmLbl"></div></div>
-      <div class="stat" id="sTrBox"><small>Lalu lintas</small><b id="sTr">-</b><div class="sub" id="sTrLbl"></div></div>
+      <div class="stat" id="sEqBox"><small>Seismik (USGS)</small><b id="sEq">-</b><div class="sub" id="sEqLbl"></div></div>
     </div>
     <div id="chartBox">
       <div class="tabs"><button id="tabPm" class="on">PM2.5</button><button id="tabTemp">Suhu</button></div>
@@ -243,28 +243,25 @@
   Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IndWdF9UbVp5bDdlZGdBMXciLCJqdGkiOiI4NDFmYmIwMi1lZWJjLTQ1MzItODE2Ny1hYTNiYTQ5M2FiYjgiLCJpZCI6NTY2NzU1LCJzdWIiOiJicmlnZ2l0YWF1cmVsaWEyNSIsImlzcyI6Imh0dHBzOi8vYXBpLmNlc2l1bS5jb20iLCJhdWQiOiJLSVBQX0lLTiIsImlhdCI6MTc5NzE2NTY3Mn0.s5muWjDWSTCTkWA1_M7ZlsgVesIGBpIScs-PHH_LOMQ';
 
   // Orthophoto: Asset ID dari Cesium ion (My Assets). null = pakai imagery bawaan.
-  const ORTHO_ASSET_ID =  6255378;
+  const ORTHO_ASSET_ID = 6255378;
   // DTM terrain: Asset ID Cesium ion. null = pakai Cesium World Terrain.
   const TERRAIN_ASSET_ID = 6255428;
 
-  // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder data/ pada repo.
-  // Nama file harus persis sama (tanpa spasi/kurung). Kalau tidak ditemukan, dipakai 5 bangunan contoh.
-  // File ini ada di folder utama repo (sejajar dengan index.html).
+  // Bangunan hasil digitasi: GeoJSON EPSG:4326 di folder utama repo (sejajar dengan index.html).
   const BUILDINGS_URL = 'bangunan.geojson';
 
   // Nama kolom atribut. Daftar kemungkinan nama (huruf besar/kecil tidak dibedakan);
   // yang pertama ditemukan dipakai. Tambahkan nama kolom dari QGIS kalau berbeda.
- const FIELD = {
-  id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
-  nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
-  tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
-  jenis:  ['amenity', 'building', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
-};
+  const FIELD = {
+    id:     ['id', 'fid', 'objectid', 'id_bangunan', 'kode'],
+    nama:   ['nama', 'name', 'nama_bangunan', 'bangunan'],
+    tinggi: ['tinggi', 'height', 'tinggi_m', 'ketinggian', 'h'],
+    jenis:  ['amenity', 'building', 'jenis', 'type', 'fungsi', 'kategori', 'klasifikasi'],
+  };
   const DEFAULT_HEIGHT = 8; // dipakai bila tinggi suatu bangunan kosong
 
   // Layer analisis dari orang 1 (opsional). assetId = imagery di ion, url = GeoJSON di repo.
   const EXTRA_LAYERS = [
-    // Kontur: GeoJSON yang sudah diupload ke Cesium ion. Isi Asset ID-nya di ionGeojson.
     { key: 'contour',   name: 'Kontur',         ionGeojson: 6255424, color: '#ff9f43' },
     { key: 'slope',     name: 'Slope',          assetId: 6255423, opacity: 0.6 },
     { key: 'hillshade', name: 'Hillshade',      assetId: 6255421, opacity: 0.6 },
@@ -278,9 +275,8 @@
   // { name: 'Istana Garuda', lon: 116.70, lat: -0.97, range: 700 }
   const PLACES = [];
 
-  // TomTom Traffic (developer.tomtom.com). key null = kotak lalu lintas menampilkan "belum aktif".
-  const TOMTOM_KEY = null;
-  const TRAFFIC_POINTS = []; // contoh: [{ lat: -0.974, lon: 116.703 }]; kosong = pakai pusat kawasan
+  // USGS Earthquake API (gratis tanpa API key) — radius pemantauan dari KIPP IKN (km)
+  const SEISMIC_RADIUS_KM = 1000;
   // =====================================================================
 
   const $ = id => document.getElementById(id);
@@ -306,7 +302,6 @@
   function paintStatus(key) {
     const el = document.getElementById('st-' + key), s = statuses[key];
     if (!el || !s) return;
-    // Status normal tidak ditampilkan; hanya peringatan/error yang muncul
     if (s.level === 'ok') { el.textContent = ''; el.className = 'stl'; return; }
     el.textContent = s.text; el.className = 'stl ' + s.level;
   }
@@ -319,7 +314,7 @@
   }
 
   // ---------- Viewer ----------
-  let CENTER = { lon: 116.703, lat: -0.974 };           // diganti otomatis dari data bangunan
+  let CENTER = { lon: 116.703, lat: -0.974 }; // diganti otomatis dari data bangunan
   const terrain = TERRAIN_ASSET_ID
     ? new Cesium.Terrain(Cesium.CesiumTerrainProvider.fromIonAssetId(TERRAIN_ASSET_ID))
     : Cesium.Terrain.fromWorldTerrain();
@@ -690,8 +685,7 @@
     else $('toast').style.display = 'none';
   };
 
-  // ---------- Monitoring: Open-Meteo ----------
-  // Kategori PM2.5 mengacu ke ISPU (ug/m3). Cek ulang angka sebelum masuk laporan.
+  // ---------- Monitoring: Open-Meteo (Sumber API Pertama) ----------
   const PM25_LEVELS = [
     { max: 15.5,     label: 'Baik',               color: '#2ecc71', status: 'Kondisi normal' },
     { max: 55.4,     label: 'Sedang',             color: '#f1c40f', status: 'Perlu perhatian' },
@@ -713,7 +707,7 @@
 
   function drawChart() {
     const canvas = $('chart'), W0 = canvas.clientWidth, H0 = canvas.clientHeight;
-    if (!W0) return; // sedang tersembunyi
+    if (!W0) return;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = W0 * dpr; canvas.height = H0 * dpr;
     const ctx = canvas.getContext('2d');
@@ -735,88 +729,4 @@
     ctx.fillText(s.t[0].slice(11, 16), L, H - 6);
     ctx.textAlign = 'right'; ctx.fillText(s.t[s.t.length - 1].slice(11, 16), W - R, H - 6);
     ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(X(p.i), Y(p.val)))); ctx.stroke();
-    const last = pts[pts.length - 1];
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X(last.i), Y(last.val), 4, 0, Math.PI * 2); ctx.fill();
-  }
-  $('btnChart').onclick = () => {
-    const boxEl = $('chartBox'), open = boxEl.style.display !== 'block';
-    boxEl.style.display = open ? 'block' : 'none';
-    $('btnChart').textContent = open ? 'Grafik 24 jam ▴' : 'Grafik 24 jam ▾';
-    if (open) drawChart();
-  };
-  $('tabPm').onclick = () => { chartKey = 'pm'; $('tabPm').classList.add('on'); $('tabTemp').classList.remove('on'); drawChart(); };
-  $('tabTemp').onclick = () => { chartKey = 'temp'; $('tabTemp').classList.add('on'); $('tabPm').classList.remove('on'); drawChart(); };
-  window.addEventListener('resize', drawChart);
-
-  function updateEnvMarker(temp, pm, lvl) {
-    const text = `${fmt(temp)} °C · PM2.5 ${fmt(pm, 0)}\n${lvl.status}`;
-    const color = Cesium.Color.fromCssColorString(lvl.color);
-    const pos = Cesium.Cartesian3.fromDegrees(CENTER.lon, CENTER.lat, 110);
-    if (!envEntity) {
-      envEntity = viewer.entities.add({
-        position: pos,
-        point: { pixelSize: 15, color: Cesium.Color.WHITE, outlineColor: color, outlineWidth: 5, heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY },
-        label: {
-          text, font: 'bold 14px system-ui, sans-serif', fillColor: Cesium.Color.WHITE,
-          showBackground: true, backgroundColor: Cesium.Color.fromCssColorString('#0b1120').withAlpha(0.9),
-          backgroundPadding: new Cesium.Cartesian2(12, 8), pixelOffset: new Cesium.Cartesian2(0, -36),
-          heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      });
-    } else {
-      envEntity.position = pos;
-      envEntity.point.outlineColor = color; envEntity.label.text = text;
-    }
-  }
-
-  async function loadEnv() {
-    try {
-      const w = fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation&hourly=temperature_2m&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const a = fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${CENTER.lat}&longitude=${CENTER.lon}&current=pm2_5,pm10&hourly=pm2_5&past_days=1&forecast_days=1&timezone=Asia%2FSingapore`).then(r => r.json());
-      const [wd, ad] = await Promise.all([w, a]);
-      const c = wd.current, pm = ad.current.pm2_5, lvl = pmLevel(pm);
-      $('sTemp').innerHTML = `${fmt(c.temperature_2m)}<em>°C</em>`;
-      $('sHum').innerHTML = `${fmt(c.relative_humidity_2m, 0)}<em>%</em>`;
-      $('sRain').innerHTML = `${fmt(c.precipitation)}<em>mm</em>`;
-      $('sWind').innerHTML = `${fmt(c.wind_speed_10m)}<em>km/j</em>`;
-      $('sPm').innerHTML = `${fmt(pm)}<em>µg/m³</em>`;
-      $('sPmLbl').textContent = lvl.label; $('sPmLbl').style.color = lvl.color;
-      $('sPmBox').style.borderLeftColor = lvl.color;
-      series = { pm: last24(ad, 'pm2_5'), temp: last24(wd, 'temperature_2m') };
-      drawChart();
-      updateEnvMarker(c.temperature_2m, pm, lvl);
-      $('updated').textContent = 'Open-Meteo · ' + new Date().toLocaleTimeString('id-ID');
-    } catch (err) { console.error(err); $('updated').textContent = 'Gagal memuat Open-Meteo'; }
-  }
-
-  // ---------- Monitoring: TomTom ----------
-  async function loadTraffic() {
-    if (!TOMTOM_KEY) { $('sTr').textContent = '-'; $('sTrLbl').textContent = 'belum aktif (isi TOMTOM_KEY)'; return; }
-    const pts = TRAFFIC_POINTS.length ? TRAFFIC_POINTS : [{ lat: CENTER.lat, lon: CENTER.lon }];
-    try {
-      const rows = await Promise.all(pts.map(p =>
-        fetch(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${TOMTOM_KEY}&point=${p.lat},${p.lon}`)
-          .then(r => { if (!r.ok) throw new Error('TomTom ' + r.status); return r.json(); }).then(j => j.flowSegmentData)));
-      const avg = k => rows.reduce((s, r) => s + r[k], 0) / rows.length;
-      const cur = avg('currentSpeed'), free = avg('freeFlowSpeed'), ratio = free ? cur / free : 1;
-      const st = ratio >= 0.8 ? ['Lancar', '#2ecc71'] : ratio >= 0.5 ? ['Padat', '#f1c40f'] : ['Macet', '#e74c3c'];
-      $('sTr').innerHTML = `${fmt(cur, 0)}<em>km/j</em>`;
-      $('sTrLbl').textContent = `${st[0]} · free-flow ${fmt(free, 0)}`; $('sTrLbl').style.color = st[1];
-      $('sTrBox').style.borderLeftColor = st[1];
-    } catch (err) { console.error(err); $('sTrLbl').textContent = 'gagal memuat TomTom'; }
-  }
-
-  // ---------- Mulai ----------
-  (async function init() {
-    buildPlaces();
-    await loadBuildings();
-    flyOverview();
-    updateLegend();
-    loadEnv(); loadTraffic();
-    setInterval(loadEnv, 10 * 60 * 1000);
-    setInterval(loadTraffic, 5 * 60 * 1000);
-  })();
-</script>
-</body>
-</html>
+    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p.i), Y(p.val)) : ctx.moveTo(
