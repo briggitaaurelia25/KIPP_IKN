@@ -220,7 +220,7 @@
       <span class="live"></span><b>Kondisi kawasan</b>
       <span id="updated"></span>
       <span class="sp"></span>
-      <button id="btnChart">Grafik & Analitik ▾</button>
+      <button id="btnChart">Grafik &amp; Analitik ▾</button>
     </div>
     <div id="stats">
       <div class="stat"><small>Suhu</small><b id="sTemp">-</b></div>
@@ -782,7 +782,6 @@
       return;
     }
 
-    // Mode Bar Chart (Curah Hujan, Debit Sungai 7H, atau Distribusi Tinggi Bangunan)
     if (s.type === 'bar') {
       const vals = s.v.map(v => v ?? 0);
       const max = Math.max(...vals, 1);
@@ -824,7 +823,6 @@
       return;
     }
 
-    // Mode Line Chart (PM2.5, Suhu, Kelembapan, Angin)
     const pts = s.v.map((val, i) => ({ val, i })).filter(p => p.val != null);
     if (pts.length < 2) { ctx.fillStyle = '#8fa0bf'; ctx.fillText('Data belum tersedia', 12, 24); return; }
 
